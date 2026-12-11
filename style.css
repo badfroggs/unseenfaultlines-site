@@ -1,0 +1,6 @@
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e6ebf2;font:17px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:#7fb4ff}header,main,footer{max-width:860px;margin:0 auto;padding:16px 20px}header{border-bottom:1px solid #223}header a.brand{color:#fff;font-weight:700;text-decoration:none;font-size:1.1rem;letter-spacing:.02em}
+h1{font-size:1.9rem;line-height:1.25;margin:.6em 0 .3em}h2{margin-top:2em;border-bottom:1px solid #223;padding-bottom:.2em}.meta{color:#9aa7ba;font-size:.95rem}
+.video{position:relative;padding-top:56.25%;margin:16px 0;background:#000;border-radius:8px;overflow:hidden}.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+ul.chapters,ul.sources{padding-left:1.2em}ul.chapters li{margin:.25em 0}ul.sources{word-break:break-word;font-size:.95rem}.transcript p{margin:.9em 0}
+.card{padding:14px 16px;border:1px solid #223;border-radius:8px;margin:14px 0;background:#0f1830}.card h3{margin:.1em 0}footer{color:#8190a5;font-size:.9rem;border-top:1px solid #223;margin-top:3em}
