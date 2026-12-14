@@ -136,6 +136,9 @@ check_no_email() {
 check_no_email "web/data/stats.json"
 check_no_email "web/index.html"
 check_no_email "web/app.js"
+check_no_email "web/charts.js"
+check_no_email "web/data/charts.json"
+for f in web/vendor/*.js; do check_no_email "$f"; done
 
 # Step 4: read Cloudflare credentials.
 echo "==> Step 4: Loading Cloudflare credentials"
@@ -306,6 +309,8 @@ ACCESS_FAIL=0
 check_status "https://admin.unseenfaultlines.com/" "302" "admin root" || ACCESS_FAIL=1
 check_status "https://admin.unseenfaultlines.com/data/stats.json" "302" "admin stats.json" || ACCESS_FAIL=1
 check_status "https://uf-admin.pages.dev/data/stats.json" "302" "pages.dev stats.json" || ACCESS_FAIL=1
+check_status "https://admin.unseenfaultlines.com/data/charts.json" "302" "admin charts.json" || ACCESS_FAIL=1
+check_status "https://admin.unseenfaultlines.com/data/chart-history.json" "302" "admin chart-history.json" || ACCESS_FAIL=1
 check_status "https://unseenfaultlines.com/" "200" "public site root" || ACCESS_FAIL=1
 
 # Summary
