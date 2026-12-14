@@ -8,6 +8,7 @@ const nav = [
   { href: '/episodes/', label: 'Episodes', external: false },
   { href: '/resources/', label: 'Resources', external: false },
   { href: 'https://www.youtube.com/@UnseenFaultLines', label: 'Watch on YouTube', external: true },
+  { href: 'https://admin.unseenfaultlines.com', label: 'Login', external: false, login: true },
 ];
 
 function isCurrent(href: string, currentPath: string): boolean {
@@ -25,8 +26,8 @@ function isCurrent(href: string, currentPath: string): boolean {
       {nav.map((item) => (
         <a
           href={item.href}
-          class:list={[{ 'nav-external': item.external }]}
-          aria-current={!item.external && isCurrent(item.href, currentPath) ? 'page' : undefined}
+          class:list={[{ 'nav-external': item.external, 'nav-login': item.login }]}
+          aria-current={!item.external && !item.login && isCurrent(item.href, currentPath) ? 'page' : undefined}
           target={item.external ? '_blank' : undefined}
           rel={item.external ? 'noopener noreferrer' : undefined}
         >
