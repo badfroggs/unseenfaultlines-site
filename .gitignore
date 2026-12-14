@@ -1,4 +1,5 @@
 node_modules/
 dist/
 .astro/
-data/
+/data/
+node_modules

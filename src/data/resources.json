@@ -1,0 +1,254 @@
+{
+ "intro": "Every Unseen Faultlines episode is built from the public record. This page lists the agencies, archives, court databases and outlets we have actually cited, and which episode used each. Every link below is a source we linked in an episode.",
+ "groups": [
+  {
+   "id": "federal",
+   "title": "Federal agencies and official reports",
+   "blurb": "Audits, reports and data published by U.S. agencies and Congress."
+  },
+  {
+   "id": "state",
+   "title": "State and local government",
+   "blurb": "California agencies, auditors and county records."
+  },
+  {
+   "id": "courts",
+   "title": "Courts, dockets and law",
+   "blurb": "Court opinions, filings, regulatory dockets and the text of the law."
+  },
+  {
+   "id": "archives",
+   "title": "Archives and databases",
+   "blurb": "Historical papers, document libraries and public databases."
+  },
+  {
+   "id": "industry",
+   "title": "Industry bodies and advocacy groups",
+   "blurb": "The organizations that run or lobby on these systems; we cite their filings and reports."
+  },
+  {
+   "id": "news",
+   "title": "News reporting",
+   "blurb": "Reporting we cite and attribute in the video."
+  }
+ ],
+ "hosts": {
+  "gao.gov": {
+   "name": "U.S. Government Accountability Office",
+   "group": "federal",
+   "about": "Congress's nonpartisan audit and investigative agency."
+  },
+  "energy.gov": {
+   "name": "U.S. Department of Energy",
+   "group": "federal",
+   "about": "Federal energy agency; also hosts the U.S.-Canada Task Force blackout report."
+  },
+  "ferc.gov": {
+   "name": "Federal Energy Regulatory Commission (FERC)",
+   "group": "federal",
+   "about": "Regulator of the interstate grid and hydropower dams."
+  },
+  "eia.gov": {
+   "name": "U.S. Energy Information Administration",
+   "group": "federal",
+   "about": "Federal energy statistics and analysis."
+  },
+  "osti.gov": {
+   "name": "Office of Scientific and Technical Information (DOE)",
+   "group": "federal",
+   "about": "DOE's repository of research reports."
+  },
+  "cisa.gov": {
+   "name": "Cybersecurity and Infrastructure Security Agency",
+   "group": "federal",
+   "about": "Federal critical-infrastructure agency."
+  },
+  "nhc.noaa.gov": {
+   "name": "NOAA National Hurricane Center",
+   "group": "federal",
+   "about": "Official hurricane reports and data."
+  },
+  "earthobservatory.nasa.gov": {
+   "name": "NASA Earth Observatory",
+   "group": "federal",
+   "about": "Public-domain satellite imagery and explainers."
+  },
+  "pubs.usgs.gov": {
+   "name": "U.S. Geological Survey Publications",
+   "group": "federal",
+   "about": "Earthquake, flood and geology reports."
+  },
+  "ssa.gov": {
+   "name": "Social Security Administration",
+   "group": "federal",
+   "about": "Trustees reports, financial reports and statistics."
+  },
+  "oig.ssa.gov": {
+   "name": "Social Security Office of the Inspector General",
+   "group": "federal",
+   "about": "Independent audits of Social Security programs."
+  },
+  "usaid.gov": {
+   "name": "USAID",
+   "group": "federal",
+   "about": "The agency's official site and public file release."
+  },
+  "hsgac.senate.gov": {
+   "name": "Senate Homeland Security and Governmental Affairs Committee",
+   "group": "federal",
+   "about": "Congressional letters and oversight records."
+  },
+  "insurance.ca.gov": {
+   "name": "California Department of Insurance",
+   "group": "state",
+   "about": "State insurance regulator: orders, bulletins and press releases."
+  },
+  "water.ca.gov": {
+   "name": "California Department of Water Resources",
+   "group": "state",
+   "about": "State water, levee and dam agency."
+  },
+  "auditor.ca.gov": {
+   "name": "California State Auditor",
+   "group": "state",
+   "about": "Independent state audits."
+  },
+  "lao.ca.gov": {
+   "name": "Legislative Analyst's Office",
+   "group": "state",
+   "about": "The California Legislature's nonpartisan fiscal advisor."
+  },
+  "cvfpb.ca.gov": {
+   "name": "Central Valley Flood Protection Board",
+   "group": "state",
+   "about": "State flood-control board and its resolutions."
+  },
+  "deltacouncil.ca.gov": {
+   "name": "Delta Stewardship Council",
+   "group": "state",
+   "about": "State planning body for the Sacramento-San Joaquin Delta."
+  },
+  "caloes.ca.gov": {
+   "name": "California Office of Emergency Services (Cal OES)",
+   "group": "state",
+   "about": "State emergency agency and its after-action reports."
+  },
+  "resources.ca.gov": {
+   "name": "California Natural Resources Agency",
+   "group": "state",
+   "about": "Hosts the Oroville Citizens Advisory Commission meeting records."
+  },
+  "leginfo.legislature.ca.gov": {
+   "name": "California Legislative Information",
+   "group": "state",
+   "about": "Official text of California bills."
+  },
+  "buttecounty.net": {
+   "name": "Butte County, California",
+   "group": "state",
+   "about": "County government news and records."
+  },
+  "courtlistener.com": {
+   "name": "CourtListener",
+   "group": "courts",
+   "about": "Free archive of federal court dockets and filings."
+  },
+  "law.justia.com": {
+   "name": "Justia Law",
+   "group": "courts",
+   "about": "Free library of court opinions."
+  },
+  "courthousenews.com": {
+   "name": "Courthouse News Service",
+   "group": "courts",
+   "about": "Copies of court opinions linked from our sources."
+  },
+  "elibrary.ferc.gov": {
+   "name": "FERC eLibrary",
+   "group": "courts",
+   "about": "FERC's docket database."
+  },
+  "federalregister.gov": {
+   "name": "Federal Register",
+   "group": "courts",
+   "about": "Official journal of federal rules and notices."
+  },
+  "govinfo.gov": {
+   "name": "GovInfo",
+   "group": "courts",
+   "about": "Official U.S. laws and government publications."
+  },
+  "storage.courtlistener.com": {
+   "name": "CourtListener",
+   "group": "courts",
+   "about": "Free archive of federal court dockets and filings."
+  },
+  "fordlibrarymuseum.gov": {
+   "name": "Gerald R. Ford Presidential Library",
+   "group": "archives",
+   "about": "Presidential papers archive."
+  },
+  "intelligence.senate.gov": {
+   "name": "Senate Select Committee on Intelligence",
+   "group": "archives",
+   "about": "Hosts the Church Committee final report."
+  },
+  "calisphere.org": {
+   "name": "Calisphere",
+   "group": "archives",
+   "about": "University of California digital library of California archives."
+  },
+  "npdp.stanford.edu": {
+   "name": "Stanford National Performance of Dams Program",
+   "group": "archives",
+   "about": "Dam-incident database and report archive."
+  },
+  "emma.msrb.org": {
+   "name": "EMMA (Municipal Securities Rulemaking Board)",
+   "group": "archives",
+   "about": "Public database of municipal financial disclosures."
+  },
+  "nerc.com": {
+   "name": "North American Electric Reliability Corporation (NERC)",
+   "group": "industry",
+   "about": "The grid's reliability organization: assessments and budgets."
+  },
+  "cfpnet.com": {
+   "name": "California FAIR Plan Association",
+   "group": "industry",
+   "about": "The state's insurer of last resort."
+  },
+  "member.iiabcal.org": {
+   "name": "Insurance Brokers & Agents of California (member site)",
+   "group": "industry",
+   "about": "Industry association notices."
+  },
+  "pes-psrc.org": {
+   "name": "IEEE PES Power System Relaying and Control Committee",
+   "group": "industry",
+   "about": "Engineering committee reports."
+  },
+  "friendsoftheriver.org": {
+   "name": "Friends of the River",
+   "group": "industry",
+   "about": "River conservation group; filings in the Oroville relicensing."
+  },
+  "latimes.com": {
+   "name": "Los Angeles Times",
+   "group": "news",
+   "about": "Newspaper reporting, attributed in the video."
+  },
+  "kut.org": {
+   "name": "KUT (Austin public radio)",
+   "group": "news",
+   "about": "Local reporting on ERCOT's board timeline."
+  }
+ },
+ "practices": [
+  "Every claim on screen shows the real document page, with the source linked.",
+  "Every source is linked in the video description and on the episode page.",
+  "Numbers are quoted from the record with neutral wording, and we say who published them.",
+  "Reporting from news outlets is attributed in the video.",
+  "When something is questionable, we leave it out."
+ ]
+}
