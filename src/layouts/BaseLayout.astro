@@ -62,5 +62,40 @@ const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Fau
       <slot />
     </main>
     <Footer />
+    <script is:inline>
+      (() => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const admin = params.get('admin');
+          if (admin === '1') {
+            localStorage.setItem('ufAdminSwitch', '1');
+          } else if (admin === '0') {
+            localStorage.removeItem('ufAdminSwitch');
+          }
+          if (admin !== null) {
+            params.delete('admin');
+            const search = params.toString();
+            const next = window.location.pathname + (search ? '?' + search : '') + window.location.hash;
+            history.replaceState(null, '', next);
+          }
+          const enabled = localStorage.getItem('ufAdminSwitch') === '1';
+          const login = document.querySelector('.nav-login');
+          const sw = document.querySelector('.site-switch');
+          if (!sw) return;
+          const hideBtn = sw.querySelector('.site-switch-hide');
+          const apply = (on) => {
+            if (login) login.hidden = on;
+            sw.hidden = !on;
+          };
+          apply(enabled);
+          if (hideBtn) {
+            hideBtn.addEventListener('click', () => {
+              try { localStorage.removeItem('ufAdminSwitch'); } catch (e) {}
+              apply(false);
+            });
+          }
+        } catch (e) {}
+      })();
+    </script>
   </body>
 </html>

@@ -192,6 +192,62 @@ h3 { font-size: clamp(1.15rem, 2.2vw, 1.5rem); }
 }
 .site-nav a.nav-login:hover { color: var(--text); }
 
+/* Public/admin site switch (owner-only, shown via ?admin=1) */
+[hidden] { display: none !important; }
+.site-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(143, 163, 191, 0.35);
+  background: rgba(14, 29, 53, 0.6);
+  flex: 0 0 auto;
+}
+.site-switch-seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  border: 0;
+  background: transparent;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+a.site-switch-seg:hover { color: var(--text); }
+.site-switch-seg.is-active {
+  color: #0A1628;
+  background: var(--amber);
+}
+.site-switch-hide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 0.45rem;
+  margin-left: 2px;
+  border: 0;
+  border-left: 1px solid rgba(143, 163, 191, 0.25);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.site-switch-hide:hover { color: var(--text); }
+@media (max-width: 700px) {
+  .site-switch { margin-top: 0.25rem; }
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

@@ -34,6 +34,11 @@ function isCurrent(href: string, currentPath: string): boolean {
           {item.label}
         </a>
       ))}
+      <div class="site-switch" hidden>
+        <a class="site-switch-seg" href="https://admin.unseenfaultlines.com">Admin</a>
+        <span class="site-switch-seg is-active" aria-current="true">Public site</span>
+        <button type="button" class="site-switch-hide" aria-label="Hide admin switch" title="Hide">&times;</button>
+      </div>
     </nav>
   </div>
 </header>
