@@ -385,9 +385,47 @@ code {
 }
 .panel-sub { margin: 4px 0 0; font-size: 0.82rem; color: var(--muted); }
 
+/* Prevent grid/flex children from forcing page overflow on small screens */
+.posts-grid > *,
+.charts-grid > *,
+.charts-stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.panel,
+.chart-panel,
+.table-panel,
+.chart-panel-wide {
+  min-width: 0;
+  max-width: 100%;
+}
+.table-wrap {
+  max-width: 100%;
+}
+.chart-box,
+.chart-wrap {
+  max-width: 100%;
+}
+.chart-box canvas,
+.chart-wrap svg {
+  max-width: 100%;
+}
+.panel-sub,
+.chart-notes,
+.post-text,
+.upcoming-title,
+.upcoming-note,
+.data-error-msg,
+.summary-label,
+.upcoming-meta {
+  overflow-wrap: anywhere;
+}
+
 .table-wrap {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  min-width: 0;
 }
 .data-table {
   width: 100%;
