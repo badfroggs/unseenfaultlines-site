@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Unseen Faultlines Admin</title>
+  <meta name="description" content="Private stats dashboard for Unseen Faultlines.">
+  <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="brand-block">
+        <p class="eyebrow">Private - Unseen Faultlines admin</p>
+        <h1 class="wordmark">UNSEEN FAULTLINES</h1>
+        <p class="subhead">Admin - media stats</p>
+      </div>
+      <div class="header-meta">
+        <p class="updated">Updated <span id="generatedLabel" class="updated-value">loading...</span></p>
+        <p class="refresh-note">Refresh this page to check for new numbers.</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="section" aria-labelledby="summary-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Overview</p>
+            <h2 id="summary-heading">All platforms</h2>
+          </div>
+        </div>
+        <div class="summary-strip" id="summaryStrip">
+          <div class="summary-card">
+            <p class="summary-label">Total followers</p>
+            <p class="summary-value" id="sumFollowers">—</p>
+            <p class="summary-note">Across platforms where available</p>
+          </div>
+          <div class="summary-card">
+            <p class="summary-label">YouTube views</p>
+            <p class="summary-value" id="sumYtViews">—</p>
+            <p class="summary-note">All-time views</p>
+          </div>
+          <div class="summary-card">
+            <p class="summary-label">Total posts</p>
+            <p class="summary-value" id="sumPosts">—</p>
+            <p class="summary-note">Videos and posts across all five platforms</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="platforms-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Platforms</p>
+            <h2 id="platforms-heading">Platform cards</h2>
+          </div>
+          <p class="section-note">A quick look at each platform. Missing numbers are shown honestly.</p>
+        </div>
+        <div id="platformGrid" class="platform-grid" aria-live="polite"></div>
+      </section>
+
+      <section class="section" aria-labelledby="growth-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Trends</p>
+            <h2 id="growth-heading">Growth</h2>
+          </div>
+          <p class="section-note">Simple lines from saved history. More history builds up daily.</p>
+        </div>
+        <div class="charts-grid">
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <h3>YouTube views</h3>
+              <p class="panel-sub">Total views over time</p>
+            </div>
+            <div id="chartYtViews" class="chart-wrap"></div>
+          </article>
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <h3>Followers / subscribers</h3>
+              <p class="panel-sub">Per platform over time</p>
+            </div>
+            <div id="chartFollowers" class="chart-wrap"></div>
+            <div id="followersLegend" class="chart-legend"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="episodes-heading">
+        <div class="section-head section-head-row">
+          <div>
+            <p class="section-kicker">YouTube</p>
+            <h2 id="episodes-heading">Episodes and Shorts</h2>
+          </div>
+          <div class="filters" aria-label="Filter videos">
+            <button type="button" class="filter-btn active" data-filter="all">All</button>
+            <button type="button" class="filter-btn" data-filter="Episode">Episodes</button>
+            <button type="button" class="filter-btn" data-filter="Short">Shorts</button>
+          </div>
+        </div>
+        <div class="panel table-panel">
+          <div class="table-wrap" tabindex="0" aria-label="Episodes table, scroll horizontally on small screens">
+            <table class="data-table" id="episodesTable">
+              <thead>
+                <tr>
+                  <th data-sort="title" class="sortable">Title <span class="sort-indicator"></span></th>
+                  <th data-sort="type" class="sortable">Type <span class="sort-indicator"></span></th>
+                  <th data-sort="published" class="sortable sorted desc">Published <span class="sort-indicator">▼</span></th>
+                  <th data-sort="views" class="sortable num">Views <span class="sort-indicator"></span></th>
+                  <th data-sort="viewsChange1d" class="sortable num">+1d <span class="sort-indicator"></span></th>
+                  <th data-sort="likes" class="sortable num">Likes <span class="sort-indicator"></span></th>
+                  <th data-sort="comments" class="sortable num">Comments <span class="sort-indicator"></span></th>
+                  <th data-sort="avgViewPct" class="sortable num">Avg % viewed <span class="sort-indicator"></span></th>
+                  <th data-sort="watchHours" class="sortable num">Watch hours <span class="sort-indicator"></span></th>
+                </tr>
+              </thead>
+              <tbody id="episodesBody">
+                <tr><td colspan="9" class="empty-cell">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="upcoming-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Planning</p>
+            <h2 id="upcoming-heading">Coming up</h2>
+          </div>
+        </div>
+        <div class="panel">
+          <ul id="upcomingList" class="upcoming-list">
+            <li class="muted">Loading...</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="posts-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Social posts</p>
+            <h2 id="posts-heading">X and Bluesky recent posts</h2>
+          </div>
+        </div>
+        <div class="posts-grid">
+          <article class="panel">
+            <div class="panel-head">
+              <h3>X</h3>
+              <p class="panel-sub">Recent posts</p>
+            </div>
+            <div class="table-wrap" tabindex="0">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Post</th>
+                    <th class="num">Impr.</th>
+                    <th class="num">Likes</th>
+                    <th class="num">Reposts</th>
+                    <th class="num">Replies</th>
+                  </tr>
+                </thead>
+                <tbody id="xPostsBody">
+                  <tr><td colspan="6" class="empty-cell">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel-head">
+              <h3>Bluesky</h3>
+              <p class="panel-sub">Recent posts</p>
+            </div>
+            <div class="table-wrap" tabindex="0">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Post</th>
+                    <th class="num">Likes</th>
+                    <th class="num">Reposts</th>
+                    <th class="num">Replies</th>
+                  </tr>
+                </thead>
+                <tbody id="bskyPostsBody">
+                  <tr><td colspan="5" class="empty-cell">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <div id="dataError" class="data-error" role="alert" aria-live="assertive" hidden>
+      <div class="data-error-inner">
+        <p class="data-error-title">Could not load the stats file</p>
+        <p class="data-error-msg">This page looks for <code>data/stats.json</code> next to this file. If you opened this page directly, try running a simple local server in this folder (for example: <code>python -m http.server</code>) and open it in your browser. If the file is missing, the stats update may not have run yet.</p>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>Numbers come from the platforms' own data at the time shown. Nothing here is estimated.</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

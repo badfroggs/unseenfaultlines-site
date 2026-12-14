@@ -1,0 +1,253 @@
+/* Unseen Faultlines Admin dashboard - reads ./data/stats.json and renders. No dependencies. */
+(function () {
+  'use strict';
+  var DATA_URL = './data/stats.json';
+  var PLATFORM_ORDER = ['youtube', 'x', 'bluesky', 'facebook', 'instagram'];
+  var PLATFORM_COLORS = { youtube: '#E89B2D', x: '#8FA3BF', bluesky: '#5AA9E6', facebook: '#7B8FB8', instagram: '#D08A6A' };
+  var PLATFORM_LABELS = { youtube: 'YouTube', x: 'X', bluesky: 'Bluesky', facebook: 'Facebook', instagram: 'Instagram' };
+  var state = { data: null, episodeFilter: 'all', sortKey: 'published', sortDir: 'desc' };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+  function safeArr(v) { return Array.isArray(v) ? v : []; }
+  function safeObj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  function fmtNum(v) {
+    if (!isNum(v)) return '—';
+    var abs = Math.abs(v), sign = v < 0 ? '-' : '';
+    if (abs >= 1000000) { var m = abs / 1000000; return sign + (m >= 10 ? m.toFixed(1) : m.toFixed(2).replace(/0$/,'').replace(/\.0$/,'')) + 'M'; }
+    if (abs >= 10000) { var k = abs / 1000; return sign + (k >= 100 ? Math.round(k) : k.toFixed(1).replace(/\.0$/,'')) + 'K'; }
+    return v.toLocaleString('en-US');
+  }
+  function fmtNumFull(v) { return isNum(v) ? v.toLocaleString('en-US') : 'not available'; }
+  function fmtDelta(v) { return isNum(v) ? ((v > 0 ? '+' : '') + fmtNum(v)) : null; }
+  function parseDate(s) {
+    if (!s) return null;
+    var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
+    var d = new Date(s); return isNaN(d.getTime()) ? null : d;
+  }
+  function dateTs(s) { var d = parseDate(s); return d ? d.getTime() : 0; }
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function fmtDate(iso) { var d = parseDate(iso); return d ? MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear() : (iso ? String(iso) : '—'); }
+  function fmtDateShort(iso) { var d = parseDate(iso); return d ? MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() : (iso ? String(iso) : '—'); }
+  function setText(id, t) { var el = $(id); if (el) el.textContent = t; }
+  function showError() { var el = $('dataError'); if (el) el.hidden = false; }
+
+  function renderSummary(data) {
+    var platforms = safeObj(data.platforms), total = 0, has = false, ytViews = null;
+    PLATFORM_ORDER.forEach(function (key) {
+      safeArr(safeObj(platforms[key]).metrics).forEach(function (m) {
+        if (!m) return;
+        if (m.key === 'followers' && isNum(m.value)) { total += m.value; has = true; }
+        if (key === 'youtube' && m.key === 'views' && isNum(m.value)) ytViews = m.value;
+      });
+    });
+    setText('sumFollowers', has ? fmtNum(total) : '—');
+    setText('sumYtViews', isNum(ytViews) ? fmtNum(ytViews) : '—');
+    setText('sumPosts', String(Object.keys(data.platforms||{}).reduce(function(t,k){var p=data.platforms[k];var m=((p&&p.metrics)||[]).filter(function(x){return x.key==='posts'||(k==='youtube'&&x.key==='videos');})[0];return t+(m&&m.value!=null?m.value:0);},0)));
+  }
+
+  function statusPill(status) {
+    var map = { ok: ['OK','status-ok'], partial: ['Partial','status-partial'], unavailable: ['Unavailable','status-unavailable'], 'connect-later': ['Connect later','status-connect-later'] };
+    var s = map[status] || map.unavailable;
+    return '<span class="status-pill ' + s[1] + '"><span class="status-dot" aria-hidden="true"></span>' + esc(s[0]) + '</span>';
+  }
+  function deltaHtml(value, suffix) {
+    if (!isNum(value)) return '';
+    var cls = value > 0 ? 'pos' : (value < 0 ? 'neg' : 'zero');
+    return '<span class="delta ' + cls + '">' + esc(fmtDelta(value)) + ' ' + esc(suffix) + '</span>';
+  }
+
+  function renderPlatforms(data) {
+    var container = $('platformGrid'); if (!container) return;
+    var platforms = safeObj(data.platforms), connectMap = {};
+    safeArr(data.connectLater).forEach(function (it) { if (it && it.platform) connectMap[it.platform] = safeArr(it.steps); });
+    var html = '';
+    PLATFORM_ORDER.forEach(function (key) {
+      var p = safeObj(platforms[key]), name = p.name || PLATFORM_LABELS[key] || key;
+      var handle = p.handle || '', url = p.url || '', status = p.status || 'unavailable';
+      var note = p.note || '', metrics = safeArr(p.metrics), extras = safeObj(p.extras), isConnect = status === 'connect-later';
+      html += '<article class="platform-card' + (isConnect ? ' connect-later' : '') + '"><div class="card-top"><div class="card-title">';
+      html += '<h3 class="platform-name">' + esc(name) + '</h3>';
+      if (handle) html += '<p class="platform-handle">' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(handle) + '</a>' : esc(handle)) + '</p>';
+      html += '</div>' + statusPill(status) + '</div><div class="metrics">';
+      if (!metrics.length) {
+        html += '<div class="metric"><span class="metric-label">Metrics</span><span class="metric-value is-null">—</span><div class="metric-deltas"><span class="delta-note">not available</span></div></div>';
+      } else {
+        metrics.forEach(function (m) {
+          if (!m) return;
+          var val = m.value, nc = isNum(val) ? '' : ' is-null';
+          html += '<div class="metric"><span class="metric-label">' + esc(m.label || m.key || 'Metric') + '</span>';
+          html += '<span class="metric-value' + nc + '" title="' + esc(fmtNumFull(val)) + '">' + (isNum(val) ? esc(fmtNum(val)) : '—') + '</span>';
+          html += '<div class="metric-deltas">' + deltaHtml(m.change7,'7d') + deltaHtml(m.change30,'30d');
+          if (!isNum(val)) html += '<span class="delta-note">not available</span>';
+          else if (m.changeNote && (isNum(m.change7) || isNum(m.change30))) html += '<span class="delta-note" title="' + esc(m.changeNote) + '">' + esc(m.changeNote) + '</span>';
+          html += '</div></div>';
+        });
+      }
+      html += '</div>';
+      if (key === 'youtube' && safeArr(extras.trafficSources).length) {
+        html += '<div class="extras"><p class="extras-title">Traffic sources</p><ul class="extras-list">';
+        safeArr(extras.trafficSources).forEach(function (t) { if (t) html += '<li><span>' + esc(t.label || 'Source') + '</span><span class="ex-val">' + (isNum(t.views) ? esc(fmtNum(t.views)) : '—') + '</span></li>'; });
+        html += '</ul></div>';
+      }
+      if (note) html += '<p class="card-note">' + esc(note) + '</p>';
+      if (isConnect && connectMap[key] && connectMap[key].length) {
+        html += '<ul class="connect-steps">'; connectMap[key].forEach(function (s) { html += '<li>' + esc(s) + '</li>'; }); html += '</ul>';
+      }
+      html += '</article>';
+    });
+    container.innerHTML = html;
+  }
+
+  function niceTicks(min, max, count) {
+    if (max <= min) max = min + 1;
+    var span = max - min, step = Math.pow(10, Math.floor(Math.log(span / count) / Math.LN10));
+    var err = (count * step) / span;
+    if (err <= 0.15) step *= 10; else if (err <= 0.35) step *= 5; else if (err <= 0.75) step *= 2;
+    var ticks = [], start = Math.floor(min / step) * step;
+    for (var t = start; t <= max + step * 0.5; t += step) { if (t >= min - step * 0.01) ticks.push(Math.round(t * 1000) / 1000); }
+    return ticks.length ? ticks : [min, max];
+  }
+
+  function renderLineChart(containerId, series, opts) {
+    var el = $(containerId); if (!el) return;
+    opts = opts || {};
+    var all = []; series.forEach(function (s) { safeArr(s.points).forEach(function (p) { all.push(p); }); });
+    if (!all.length) { el.innerHTML = '<div class="chart-empty">No history yet. More history builds up daily.</div>'; return; }
+    var W=640,H=280,m={t:18,r:20,b:36,l:58}, iw=W-m.l-m.r, ih=H-m.t-m.b;
+    var dates=[], seen={}; all.forEach(function(p){ if(!seen[p.date]){ seen[p.date]=true; dates.push(p.date);} });
+    dates.sort(function(a,b){ return dateTs(a)-dateTs(b); });
+    var idxMap={}; dates.forEach(function(d,i){ idxMap[d]=i; });
+    var yMax=0; all.forEach(function(p){ if(p.value>yMax) yMax=p.value; }); if (yMax<=0) yMax=1; yMax*=1.15;
+    var yTicks = niceTicks(0, yMax, 4); yMax = yTicks[yTicks.length-1] || yMax;
+    function xFor(date){ if(dates.length===1) return m.l+iw/2; var i=idxMap[date]; if(i===undefined) i=0; return m.l + (i/(dates.length-1))*iw; }
+    function yFor(v){ var t=(v-0)/(yMax||1); return m.t + ih - t*ih; }
+    var svg = '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Line chart showing '+esc(opts.valueLabel||'values')+' over time">';
+    svg += '<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="transparent"/>';
+    yTicks.forEach(function(t){ var y=yFor(t); svg += '<line x1="'+m.l+'" y1="'+y.toFixed(1)+'" x2="'+(W-m.r)+'" y2="'+y.toFixed(1)+'" stroke="#1a2f4d" stroke-width="1"/>';
+      svg += '<text x="'+(m.l-10)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#8FA3BF" font-family="Barlow, sans-serif">'+esc(fmtNum(t))+'</text>'; });
+    var step = dates.length > 6 ? Math.ceil(dates.length/6) : 1;
+    for (var i=0;i<dates.length;i++){ if(i%step!==0 && i!==dates.length-1) continue; if(i!==dates.length-1 && (dates.length-1-i)<step && i%step!==0) continue;
+      var x=xFor(dates[i]); svg += '<text x="'+x.toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" fill="#8FA3BF" font-family="Barlow, sans-serif">'+esc(fmtDateShort(dates[i]))+'</text>'; }
+    if (dates.length===1) svg += '<text x="'+(m.l+iw/2).toFixed(1)+'" y="'+(m.t+14)+'" text-anchor="middle" font-size="12" fill="#8FA3BF" font-family="Barlow, sans-serif">More history builds up daily</text>';
+    series.forEach(function(s){ var pts=safeArr(s.points).slice().sort(function(a,b){return dateTs(a.date)-dateTs(b.date);}); if(!pts.length) return;
+      if(pts.length>=2){ var d=''; pts.forEach(function(p,idx){ d += (idx===0?'M':'L')+xFor(p.date).toFixed(1)+' '+yFor(p.value).toFixed(1)+' '; }); svg += '<path d="'+d.trim()+'" fill="none" stroke="'+esc(s.color)+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'; }
+      pts.forEach(function(p){ var x=xFor(p.date), y=yFor(p.value); svg += '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="'+esc(s.color)+'" stroke="#0A1628" stroke-width="1.5"><title>'+esc(s.name)+': '+esc(fmtNumFull(p.value))+' ('+esc(fmtDate(p.date))+')</title></circle>'; });
+    });
+    svg += '<line x1="'+m.l+'" y1="'+m.t+'" x2="'+m.l+'" y2="'+(m.t+ih)+'" stroke="#2a4266" stroke-width="1"/>';
+    svg += '<line x1="'+m.l+'" y1="'+(m.t+ih)+'" x2="'+(W-m.r)+'" y2="'+(m.t+ih)+'" stroke="#2a4266" stroke-width="1"/></svg>';
+    el.innerHTML = svg;
+  }
+  function renderLegend(containerId, series) {
+    var el=$(containerId); if(!el) return; if(!series||!series.length){ el.innerHTML=''; return; }
+    var html=''; series.forEach(function(s){ html += '<span class="legend-item"><span class="legend-swatch" style="background:'+esc(s.color)+'"></span>'+esc(s.name)+'</span>'; }); el.innerHTML=html;
+  }
+  function renderCharts(data) {
+    var history = safeArr(data.history).slice().sort(function(a,b){ return dateTs(a.date)-dateTs(b.date); });
+    var ytPoints=[]; history.forEach(function(h){ var yt=safeObj(h.youtube); if(isNum(yt.views)) ytPoints.push({date:h.date, value:yt.views}); });
+    renderLineChart('chartYtViews', [{name:'Views', color:'#E89B2D', points:ytPoints}], {valueLabel:'views'});
+    var fSeries=[];
+    PLATFORM_ORDER.forEach(function(key){
+      var pts=[]; history.forEach(function(h){ var obj=safeObj(h[key]); var v=isNum(obj.subscribers)?obj.subscribers:obj.followers; if(isNum(v)) pts.push({date:h.date,value:v}); });
+      if(pts.length) fSeries.push({name:PLATFORM_LABELS[key]||key, color:PLATFORM_COLORS[key]||'#8FA3BF', points:pts});
+    });
+    renderLineChart('chartFollowers', fSeries, {valueLabel:'followers'});
+    renderLegend('followersLegend', fSeries);
+  }
+
+  function cellNum(v){ return isNum(v) ? esc(v.toLocaleString('en-US')) : '<span class="muted">—</span>'; }
+  function cellDelta(v){ if(!isNum(v)) return '<span class="muted">—</span>'; var cls=v>0?'pos':(v<0?'neg':'zero'); return '<span class="delta '+cls+'">'+esc(fmtDelta(v))+'</span>'; }
+  function cellPct(v){ return isNum(v) ? esc(v.toFixed(1).replace(/\.0$/,''))+'%' : '<span class="muted">—</span>'; }
+  function cellHours(v){ return isNum(v) ? esc(v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:1})) : '<span class="muted">—</span>'; }
+
+  function renderEpisodes() {
+    var data = state.data || {};
+    var filtered = safeArr(data.episodes).filter(function(ep){ return ep && (state.episodeFilter==='all' || ep.type===state.episodeFilter); });
+    var key=state.sortKey, dir=state.sortDir==='asc'?1:-1;
+    filtered.sort(function(a,b){
+      var av=a[key], bv=b[key], aN=(av==null||av===''), bN=(bv==null||bv==='');
+      if(aN&&bN) return 0; if(aN) return 1; if(bN) return -1;
+      if(key==='published') return (dateTs(av)-dateTs(bv))*dir;
+      if(typeof av==='number' && typeof bv==='number') return (av-bv)*dir;
+      return String(av).localeCompare(String(bv), undefined, {sensitivity:'base'})*dir;
+    });
+    var tbody=$('episodesBody'); if(!tbody) return;
+    if(!filtered.length){ tbody.innerHTML='<tr><td colspan="9" class="empty-cell">No videos to show.</td></tr>'; return; }
+    var html='';
+    filtered.forEach(function(ep){
+      var title=ep.title||'Untitled', url=ep.url||'';
+      var titleHtml = url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a>' : esc(title);
+      html += '<tr><td>'+titleHtml+'</td>';
+      html += '<td>'+(ep.type?'<span class="type-badge">'+esc(ep.type)+'</span>':'<span class="muted">—</span>')+'</td>';
+      html += '<td class="num">'+esc(fmtDate(ep.published))+'</td>';
+      html += '<td class="num">'+cellNum(ep.views)+'</td><td class="num">'+cellDelta(ep.viewsChange1d)+'</td>';
+      html += '<td class="num">'+cellNum(ep.likes)+'</td><td class="num">'+cellNum(ep.comments)+'</td>';
+      html += '<td class="num">'+cellPct(ep.avgViewPct)+'</td><td class="num">'+cellHours(ep.watchHours)+'</td></tr>';
+    });
+    tbody.innerHTML = html; updateSortIndicators();
+  }
+  function updateSortIndicators(){
+    document.querySelectorAll('#episodesTable th.sortable').forEach(function(th){
+      var key=th.getAttribute('data-sort'), ind=th.querySelector('.sort-indicator'), active=key===state.sortKey;
+      th.classList.toggle('sorted', active); th.classList.toggle('desc', active && state.sortDir==='desc'); th.classList.toggle('asc', active && state.sortDir==='asc');
+      th.setAttribute('aria-sort', active ? (state.sortDir==='asc'?'ascending':'descending') : 'none');
+      if(ind) ind.textContent = active ? (state.sortDir==='asc'?'▲':'▼') : '';
+    });
+  }
+  function bindTableSort(){
+    document.querySelectorAll('#episodesTable th.sortable').forEach(function(th){
+      th.setAttribute('tabindex','0'); th.setAttribute('role','button');
+      function activate(){ var key=th.getAttribute('data-sort'); if(state.sortKey===key){ state.sortDir = state.sortDir==='asc'?'desc':'asc'; } else { state.sortKey=key; state.sortDir=(key==='title'||key==='type')?'asc':'desc'; } renderEpisodes(); }
+      th.addEventListener('click', activate);
+      th.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); activate(); } });
+    });
+  }
+  function bindFilters(){
+    var btns=document.querySelectorAll('.filter-btn[data-filter]');
+    btns.forEach(function(btn){ btn.addEventListener('click', function(){ state.episodeFilter = btn.getAttribute('data-filter')||'all'; btns.forEach(function(b){ b.classList.toggle('active', b===btn); }); renderEpisodes(); }); });
+  }
+
+  function renderUpcoming(data){
+    var list=$('upcomingList'); if(!list) return; var items=safeArr(data.upcoming);
+    if(!items.length){ list.innerHTML='<li class="upcoming-item"><span class="muted">Nothing scheduled yet.</span></li>'; return; }
+    var html=''; items.forEach(function(it){ if(!it) return; html += '<li class="upcoming-item"><div class="upcoming-date">'+esc(fmtDate(it.date))+'</div><div class="upcoming-body"><p class="upcoming-title">'+esc(it.title||'Untitled')+'</p><p class="upcoming-meta">'+(it.type?'<span class="type-badge">'+esc(it.type)+'</span>':'')+(it.status?esc(it.status):'')+'</p></div></li>'; });
+    list.innerHTML=html;
+  }
+  function renderXPosts(data){
+    var tbody=$('xPostsBody'); if(!tbody) return; var posts=safeArr(data.xPosts);
+    if(!posts.length){ tbody.innerHTML='<tr><td colspan="6" class="empty-cell">No recent posts.</td></tr>'; return; }
+    var html=''; posts.forEach(function(p){ if(!p) return; html += '<tr><td class="post-date">'+esc(fmtDate(p.at))+'</td><td class="post-text">'+esc(p.text||'')+(p.isReply?'<span class="post-flag">Reply</span>':'')+'</td><td class="num">'+cellNum(p.impressions)+'</td><td class="num">'+cellNum(p.likes)+'</td><td class="num">'+cellNum(p.reposts)+'</td><td class="num">'+cellNum(p.replies)+'</td></tr>'; });
+    tbody.innerHTML=html;
+  }
+  function renderBskyPosts(data){
+    var tbody=$('bskyPostsBody'); if(!tbody) return; var posts=safeArr(data.bskyPosts);
+    if(!posts.length){ tbody.innerHTML='<tr><td colspan="5" class="empty-cell">No recent posts.</td></tr>'; return; }
+    var html=''; posts.forEach(function(p){ if(!p) return; html += '<tr><td class="post-date">'+esc(fmtDate(p.at))+'</td><td class="post-text">'+esc(p.text||'')+'</td><td class="num">'+cellNum(p.likes)+'</td><td class="num">'+cellNum(p.reposts)+'</td><td class="num">'+cellNum(p.replies)+'</td></tr>'; });
+    tbody.innerHTML=html;
+  }
+
+  function renderAll(data){
+    state.data=data; setText('generatedLabel', data.generatedLabel || (data.generatedAt ? fmtDate(data.generatedAt) : 'not available'));
+    renderSummary(data); renderPlatforms(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data);
+  }
+  function init(){
+    bindFilters(); bindTableSort();
+    fetch(DATA_URL, { cache: 'no-store' })
+      .then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); })
+      .then(function(data){ renderAll(safeObj(data)); })
+      .catch(function(err){
+        console.error('Failed to load stats:', err); showError();
+        setText('generatedLabel','not available'); setText('sumFollowers','—'); setText('sumYtViews','—'); setText('sumPosts','—');
+        $('platformGrid').innerHTML='<div class="panel" style="padding:20px;color:#8FA3BF;">No data loaded.</div>';
+        $('chartYtViews').innerHTML='<div class="chart-empty">No data loaded.</div>';
+        $('chartFollowers').innerHTML='<div class="chart-empty">No data loaded.</div>';
+        $('episodesBody').innerHTML='<tr><td colspan="9" class="empty-cell">No data loaded.</td></tr>';
+        $('upcomingList').innerHTML='<li class="muted" style="padding:14px 20px;">No data loaded.</li>';
+        $('xPostsBody').innerHTML='<tr><td colspan="6" class="empty-cell">No data loaded.</td></tr>';
+        $('bskyPostsBody').innerHTML='<tr><td colspan="5" class="empty-cell">No data loaded.</td></tr>';
+      });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
