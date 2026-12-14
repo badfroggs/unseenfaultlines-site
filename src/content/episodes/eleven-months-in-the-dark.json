@@ -1,0 +1,96 @@
+{
+ "key": "maria-blackout-main",
+ "video_id": "Mf51yZ63Zmk",
+ "title": "Eleven Months in the Dark",
+ "slug": "eleven-months-in-the-dark",
+ "privacy": "public",
+ "publish_at": null,
+ "published_at": "2026-12-11T16:00:35Z",
+ "duration_sec": 440,
+ "duration_iso": "PT7M20S",
+ "summary": [
+  "On September 20, 2017, Hurricane Maria made landfall near Yabucoa, Puerto Rico. The island's electric grid went dark. According to the U.S. Government Accountability Office, every customer lost power, and the outage became the longest blackout in U.S. history. It was about eleven months before the utility reported that all customers could again receive power safely.",
+  "This episode goes to the public record: GAO-19-296, the National Hurricane Center's Tropical Cyclone Report on Maria, and supporting GAO-20-141. The records describe a utility already about $9 billion in debt, more than 2,300 emergency generators, about $3.2 billion obligated for electricity restoration, and a federal role the GAO called unprecedented."
+ ],
+ "chapters": [
+  {
+   "t": 0,
+   "label": "0:00",
+   "title": "Landfall"
+  },
+  {
+   "t": 50,
+   "label": "0:50",
+   "title": "The storm crosses the island"
+  },
+  {
+   "t": 71,
+   "label": "1:11",
+   "title": "One hundred percent without power"
+  },
+  {
+   "t": 117,
+   "label": "1:57",
+   "title": "Fuel, hospitals and generators"
+  },
+  {
+   "t": 150,
+   "label": "2:30",
+   "title": "Restoring a grid on an island"
+  },
+  {
+   "t": 190,
+   "label": "3:10",
+   "title": "The long climb back"
+  },
+  {
+   "t": 227,
+   "label": "3:47",
+   "title": "What the records show"
+  },
+  {
+   "t": 272,
+   "label": "4:32",
+   "title": "Vegetation, contracts and planning"
+  },
+  {
+   "t": 317,
+   "label": "5:17",
+   "title": "Generators and federal spending"
+  },
+  {
+   "t": 347,
+   "label": "5:47",
+   "title": "What \"one hundred percent\" meant"
+  },
+  {
+   "t": 393,
+   "label": "6:33",
+   "title": "No single cause"
+  }
+ ],
+ "sources": [
+  "- GAO-19-296, 2017 Hurricane Season: Federal Support for Electricity Grid Restoration in the U.S. Virgin Islands and Puerto Rico (April 18, 2019): https://www.gao.gov/products/gao-19-296",
+  "Accessible PDF: https://www.gao.gov/assets/700/699237.pdf",
+  "Longest blackout: https://www.gao.gov/assets/700/699237.pdf#:~:text=longest%20blackout%20in%20U.S.%20history",
+  "About $9 billion in debt: https://www.gao.gov/assets/700/699237.pdf#:~:text=approximately%20%249%20billion%20in%20debt",
+  "Vegetation management: https://www.gao.gov/assets/700/699237.pdf#:~:text=canceled%20its%20vegetation%20management%20program",
+  "No contract in place: https://www.gao.gov/assets/700/699237.pdf#:~:text=did%20not%20have%20a%20contract%20in%20place",
+  "Over 2,300 generators: https://www.gao.gov/assets/700/699237.pdf#:~:text=over%202%2C300",
+  "About $3.2 billion: https://www.gao.gov/assets/700/699237.pdf#:~:text=about%20%243.2%20billion",
+  "- NOAA National Hurricane Center, Tropical Cyclone Report: Hurricane Maria (AL152017): https://www.nhc.noaa.gov/data/tcr/AL152017_Maria.pdf",
+  "- Supporting: GAO-20-141 (November 2019): https://www.gao.gov/products/gao-20-141"
+ ],
+ "transcript": [
+  "At about six fifteen on the morning of September twentieth, 2017, the eye of Hurricane Maria crossed the southeast coast of Puerto Rico, near the town of Yabucoa. Its winds were near one hundred fifty-five miles an hour, just short of Category Five. Two weeks earlier, Hurricane Irma had already cut power to sixty-six percent of the island's electric customers. This is Unseen Faultlines, where we read the public record on the systems we all depend on.",
+  "In this episode: Puerto Rico after Hurricane Maria, when an entire island's power grid went dark, and stayed dark for eleven months. Just before the center came ashore, the wind destroyed the radar that forecasters in San Juan used to watch the storm. For hours, Maria crossed the island on a diagonal, from the southeast to the northwest. One rain gauge recorded nearly thirty-eight inches. When the storm moved out over the Atlantic that afternoon, one hundred percent of the island's electric customers had no power.",
+  "All three point three million people. Federal forecasters later recorded what the wind had done to the grid. About eighty percent of Puerto Rico's utility poles were down. All of its transmission lines were down. Nearly all cell phone service was gone, and municipal water supplies were knocked out. From orbit, the change showed up at night. Before the storm, satellite images trace the island in light. Days after, most of that light is gone. On the ground, lines formed at gas stations.",
+  "Fuel ran the generators, and generators were suddenly worth guarding. Near Cabo Rojo, one was chained in place. Hospitals ran on emergency power. Six days after landfall, a Navy electrician was checking a generator at the hospital in Utuado. In Humacao, Marines and Navy corpsmen walked the halls of Ryder Memorial Hospital to see what it needed. Fixing this grid was not like fixing one on the mainland. Crews, trucks, poles, and wire all had to arrive by sea or by air.",
+  "And that same season, utilities in Texas and Florida, recovering from their own hurricanes, were buying the same materials. On September thirtieth, the Federal Emergency Management Agency assigned the U.S. Army Corps of Engineers to lead the federal effort to rebuild the grid. Federal auditors would later call that role unprecedented. By January third, fifty-eight percent of customers had power back. By February tenth, seventy-five percent. In April, contractors were still rebuilding transmission lines through the dry forest at Guánica.",
+  "On August fifteenth, 2018, almost eleven months after Maria, the utility reported that every customer able to safely receive power had it back. It was the longest blackout in United States history. The main record for this episode is a report by the Government Accountability Office, the investigative arm of Congress, published in April 2019. We checked it against the National Hurricane Center's official report on Maria. The island's utility, the Puerto Rico Electric Power Authority, served about one and a half million customers.",
+  "Before the storms, it was about nine billion dollars in debt. The report says its equipment was known to be in poor condition, largely because of underinvestment and poor maintenance. One example in the report: the utility had canceled its program for clearing trees and brush from around power lines, because of its finances. According to emergency management officials, that contributed to the destruction of the lines when the hurricane arrived. The report also found that the federal emergency agency did not anticipate or plan for the role it and the Corps of Engineers ended up playing in Puerto Rico.",
+  "The Corps did not have a contract in place to start grid repairs right away. Its first two repair contracts came between October fifteenth and eighteenth, more than three weeks after landfall. Meanwhile, the Corps installed a record number of emergency generators. More than twenty-three hundred, through the end of May 2018. The previous record, after Hurricane Katrina, was three hundred ten. As of July twentieth, 2018, the federal emergency agency had obligated about three point two billion dollars for restoring electricity in Puerto Rico.",
+  "The report adds a caution about the finish line. One hundred percent meant every customer whose building was safe to reconnect. It did not mean every customer from before the storm. In December 2018, the Corps was still running generators for small grids on the islands of Vieques and Culebra. The National Hurricane Center's report records that the government of Puerto Rico estimated two thousand nine hundred seventy-five deaths on the island due to Maria, based on a study by George Washington University.",
+  "That count includes both direct and indirect deaths, because for this storm it was nearly impossible to tell the two apart. The records do not point to a single cause. They describe the strongest hurricane to hit Puerto Rico since 1928, arriving two weeks after another one, on a grid already weakened by debt and poor maintenance. Eleven months. For the last homes to be reconnected, almost a full year of nights without power. Every source in this episode is linked below."
+ ]
+}

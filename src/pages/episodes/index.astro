@@ -1,0 +1,43 @@
+﻿---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import EpisodeCard from '../../components/EpisodeCard.astro';
+
+const episodes = (await getCollection('episodes'))
+  .filter((e) => e.data.privacy === 'public')
+  .sort((a, b) => {
+    const da = a.data.published_at ? new Date(a.data.published_at).getTime() : 0;
+    const db = b.data.published_at ? new Date(b.data.published_at).getTime() : 0;
+    return db - da;
+  });
+---
+<BaseLayout
+  title="Episodes"
+  description="Every Unseen Faultlines episode, in one place. Documentary reporting built from the public record."
+  canonicalPath="/episodes/"
+>
+  <section class="page-hero">
+    <div class="container">
+      <p class="eyebrow">The Archive</p>
+      <h1>All episodes</h1>
+      <p class="lead">Documentary reporting built from the public record. Every claim sourced, every source linked.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-label="Episode list">
+    <div class="container">
+      <div class="card-grid">
+        {episodes.map((ep) => (
+          <EpisodeCard
+            title={ep.data.title}
+            slug={ep.data.slug}
+            videoId={ep.data.video_id}
+            publishedAt={ep.data.published_at}
+            durationSec={ep.data.duration_sec}
+            summary={ep.data.summary}
+          />
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

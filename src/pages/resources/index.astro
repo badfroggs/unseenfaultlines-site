@@ -1,0 +1,101 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import data from '../../data/resources.json';
+import { normalizeSources, parseSource, shortLabel } from '../../utils';
+
+// Built from the sources every public episode actually links. Nothing is listed unless an episode cites it.
+const episodes = (await getCollection('episodes')).filter((e) => e.data.privacy === 'public');
+type Doc = { label: string; url: string };
+type Entry = { name: string; host: string; group: string; about: string; docs: Doc[]; episodes: Map<string, string> };
+const hostTable = data.hosts as Record<string, { name: string; group: string; about: string }>;
+const byName = new Map<string, Entry>();
+const unknown = new Map<string, Entry>();
+const skipLabels = new Set(['Report PDF', 'Accessible PDF']);
+for (const ep of episodes) {
+  for (const line of normalizeSources(ep.data.sources)) {
+    const s = parseSource(line);
+    if (!s.url || !s.host) continue;
+    if (s.url.includes('#:~:text')) continue;
+    const info = hostTable[s.host];
+    const key = info ? info.name : s.host;
+    const bucket = info ? byName : unknown;
+    if (!bucket.has(key)) {
+      bucket.set(key, { name: key, host: s.host, group: info ? info.group : 'other', about: info ? info.about : '', docs: [], episodes: new Map() });
+    }
+    const entry = bucket.get(key)!;
+    entry.episodes.set(ep.data.slug, ep.data.title);
+    const label = s.label === s.host ? '' : shortLabel(s.label);
+    if (label && !skipLabels.has(s.label) && !entry.docs.some((d) => d.url === s.url)) entry.docs.push({ label, url: s.url });
+  }
+}
+const all = [...byName.values(), ...unknown.values()];
+const groups = [...data.groups, { id: 'other', title: 'Other sources', blurb: 'Other sites our episodes link.' }]
+  .map((g) => ({ ...g, items: all.filter((e) => e.group === g.id).sort((a, b) => b.episodes.size - a.episodes.size || a.name.localeCompare(b.name)) }))
+  .filter((g) => g.items.length > 0);
+const totalDocs = all.reduce((n, e) => n + e.docs.length, 0);
+---
+<BaseLayout
+  title="Resources"
+  description="Where Unseen Faultlines does its research: the agencies, archives, court databases and outlets cited in our episodes."
+  canonicalPath="/resources/"
+>
+  <section class="page-hero">
+    <div class="container">
+      <p class="eyebrow">Research</p>
+      <h1>Resources: where we do our research</h1>
+      <p class="lead resources-intro">{data.intro}</p>
+      <p class="resources-count">{all.length} sources across {episodes.length} episodes &middot; {groups.length} kinds of record</p>
+    </div>
+  </section>
+
+  <div class="container resource-groups">
+    {groups.map((group) => (
+      <section class="resource-group" aria-labelledby={'g-' + group.id}>
+        <div class="group-head">
+          <p class="eyebrow">Source type</p>
+          <h2 id={'g-' + group.id}>{group.title}</h2>
+          <p>{group.blurb}</p>
+        </div>
+        <div class="resource-grid">
+          {group.items.map((item) => (
+            <article class="resource-card">
+              <h3><a href={'https://' + item.host + '/'} target="_blank" rel="noopener noreferrer">{item.name}</a></h3>
+              <span class="resource-host">{item.host}</span>
+              {item.about && <p class="resource-what">{item.about}</p>}
+              {item.docs.length > 0 && (
+                <ul class="resource-docs">
+                  {item.docs.slice(0, 3).map((d) => <li><a href={d.url} target="_blank" rel="noopener noreferrer">{d.label}</a></li>)}
+                  {item.docs.length > 3 && (
+                    <li>
+                      <details>
+                        <summary>+{item.docs.length - 3} more we cite</summary>
+                        <ul>{item.docs.slice(3).map((d) => <li><a href={d.url} target="_blank" rel="noopener noreferrer">{d.label}</a></li>)}</ul>
+                      </details>
+                    </li>
+                  )}
+                </ul>
+              )}
+              <div class="used-in">
+                <span class="used-in-label">Used in</span>
+                {[...item.episodes].map(([slug, title]) => <a class="episode-chip" href={'/episodes/' + slug + '/'} title={title}>{title.length > 34 ? title.slice(0, 33).trimEnd() + '…' : title}</a>)}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+
+  <section class="practices" aria-labelledby="practices-heading">
+    <div class="practices-inner">
+      <div>
+        <p class="eyebrow">Our standards</p>
+        <h2 id="practices-heading">How we use sources</h2>
+      </div>
+      <ul class="practice-list">
+        {data.practices.map((item) => <li>{item}</li>)}
+      </ul>
+    </div>
+  </section>
+</BaseLayout>

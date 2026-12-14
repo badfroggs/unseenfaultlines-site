@@ -1,0 +1,30 @@
+﻿---
+import { formatDateShort, formatDuration } from '../utils';
+
+interface Props {
+  title: string;
+  slug: string;
+  videoId: string;
+  publishedAt: string | null | undefined;
+  durationSec: number;
+  summary: string[];
+}
+
+const { title, slug, videoId, publishedAt, durationSec, summary } = Astro.props;
+const href = `/episodes/${slug}/`;
+const thumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+const date = formatDateShort(publishedAt);
+const duration = formatDuration(durationSec);
+const excerpt = summary[0] ?? '';
+---
+<article class="card">
+  <a class="card-thumb" href={href} tabindex="-1" aria-hidden="true">
+    <img src={thumb} alt="" loading="lazy" decoding="async" width="480" height="360" />
+    <span class="duration-badge">{duration}</span>
+  </a>
+  <div class="card-body">
+    {date && <p class="card-date">{date}</p>}
+    <h3 class="card-title"><a href={href}>{title}</a></h3>
+    {excerpt && <p class="card-summary">{excerpt}</p>}
+  </div>
+</article>

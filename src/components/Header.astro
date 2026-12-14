@@ -1,0 +1,38 @@
+﻿---
+interface Props {
+  currentPath: string;
+}
+const { currentPath } = Astro.props;
+
+const nav = [
+  { href: '/episodes/', label: 'Episodes', external: false },
+  { href: '/resources/', label: 'Resources', external: false },
+  { href: 'https://www.youtube.com/@UnseenFaultLines', label: 'Watch on YouTube', external: true },
+];
+
+function isCurrent(href: string, currentPath: string): boolean {
+  if (href === '/') return currentPath === '/';
+  return currentPath === href || currentPath.startsWith(href);
+}
+---
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="Unseen Faultlines home">
+      <img src="/brand/logo-corner-v3.png" alt="" width="160" height="36" loading="eager" decoding="async" />
+      <span class="brand-wordmark">Unseen <span>Faultlines</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      {nav.map((item) => (
+        <a
+          href={item.href}
+          class:list={[{ 'nav-external': item.external }]}
+          aria-current={!item.external && isCurrent(item.href, currentPath) ? 'page' : undefined}
+          target={item.external ? '_blank' : undefined}
+          rel={item.external ? 'noopener noreferrer' : undefined}
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  </div>
+</header>

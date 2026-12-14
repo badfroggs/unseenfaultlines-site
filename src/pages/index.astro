@@ -1,0 +1,94 @@
+﻿---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import EpisodeCard from '../components/EpisodeCard.astro';
+import { formatDate, formatDuration, youtubeEmbedUrl } from '../utils';
+
+const all = (await getCollection('episodes'))
+  .filter((e) => e.data.privacy === 'public')
+  .sort((a, b) => {
+    const da = a.data.published_at ? new Date(a.data.published_at).getTime() : 0;
+    const db = b.data.published_at ? new Date(b.data.published_at).getTime() : 0;
+    return db - da;
+  });
+
+const [featured, ...rest] = all;
+const latest = rest.slice(0, 6);
+---
+<BaseLayout
+  title="Unseen Faultlines"
+  description="A faceless documentary channel reading the public record on the systems Americans depend on. Every claim sourced. Every source linked."
+  canonicalPath="/"
+>
+  {featured && (
+    <section class="hero" aria-label="Featured episode">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">The Public Record</p>
+          <div class="meta">
+            {featured.data.published_at && <span>{formatDate(featured.data.published_at)}</span>}
+            <span class="sep" aria-hidden="true">/</span>
+            <span>{formatDuration(featured.data.duration_sec)}</span>
+          </div>
+          <h1>{featured.data.title}</h1>
+          <p class="hero-summary">{featured.data.summary[0]}</p>
+          <div class="hero-actions">
+            <a class="btn" href={`/episodes/${featured.data.slug}/`}>Watch the episode</a>
+            <a class="text-link" href="/episodes/">All episodes</a>
+          </div>
+        </div>
+        <div class="hero-media">
+          <div class="embed">
+            <iframe
+              src={youtubeEmbedUrl(featured.data.video_id)}
+              title={featured.data.title}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            ></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
+
+  {latest.length > 0 && (
+    <section class="section section-rule" aria-labelledby="latest-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">The Archive</p>
+            <h2 id="latest-heading">Latest episodes</h2>
+          </div>
+          <a class="more-link" href="/episodes/">View all episodes &rarr;</a>
+        </div>
+        <div class="card-grid">
+          {latest.map((ep) => (
+            <EpisodeCard
+              title={ep.data.title}
+              slug={ep.data.slug}
+              videoId={ep.data.video_id}
+              publishedAt={ep.data.published_at}
+              durationSec={ep.data.duration_sec}
+              summary={ep.data.summary}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="section section-rule" aria-labelledby="about-heading">
+    <div class="container about-block">
+      <div>
+        <p class="eyebrow">About the project</p>
+        <h2 id="about-heading">The record, in plain sight</h2>
+      </div>
+      <div>
+        <p><strong>Unseen Faultlines</strong> reads the public record on the systems we all depend on&mdash;the grid, levees, insurance, dams, and the quiet decisions that hold them together.</p>
+        <p>Every claim is sourced and every source is linked, so you can read the evidence for yourself.</p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,219 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatDate, formatDuration, normalizeSources, parseSource, shortLabel, youtubeEmbedUrl, youtubeWatchUrl } from '../../utils';
+
+export async function getStaticPaths() {
+  const episodes = (await getCollection('episodes'))
+    .filter((e) => e.data.privacy === 'public')
+    .sort((a, b) => {
+      const da = a.data.published_at ? new Date(a.data.published_at).getTime() : 0;
+      const db = b.data.published_at ? new Date(b.data.published_at).getTime() : 0;
+      return db - da;
+    });
+
+  return episodes.map((entry, index) => ({
+    params: { slug: entry.data.slug },
+    props: {
+      entry,
+      prev: episodes[index + 1] ?? null,
+      next: episodes[index - 1] ?? null,
+    },
+  }));
+}
+
+interface Props {
+  entry: CollectionEntry<'episodes'>;
+  prev: CollectionEntry<'episodes'> | null;
+  next: CollectionEntry<'episodes'> | null;
+}
+
+const { entry, prev, next } = Astro.props;
+const ep = entry.data;
+const site = Astro.site?.toString() ?? 'https://unseenfaultlines.com';
+const pageUrl = new URL(`/episodes/${ep.slug}/`, site).toString();
+const embedUrl = youtubeEmbedUrl(ep.video_id);
+const watchUrl = youtubeWatchUrl(ep.video_id);
+const ogImage = `https://i.ytimg.com/vi/${ep.video_id}/maxresdefault.jpg`;
+const description = ep.summary[0] ?? `Watch ${ep.title} from Unseen Faultlines.`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoObject',
+  name: ep.title,
+  description: description,
+  thumbnailUrl: [ogImage],
+  uploadDate: ep.published_at ?? undefined,
+  duration: ep.duration_iso,
+  embedUrl: embedUrl,
+  url: pageUrl,
+  publisher: {
+    '@type': 'Organization',
+    name: 'Unseen Faultlines',
+    url: site,
+  },
+  transcript: ep.transcript.join('\n\n'),
+  hasPart: ep.chapters.map((ch, i) => ({
+    '@type': 'Clip',
+    name: ch.title,
+    startOffset: ch.t,
+    endOffset: ep.chapters[i + 1] ? ep.chapters[i + 1].t : ep.duration_sec,
+    url: youtubeWatchUrl(ep.video_id, ch.t),
+  })),
+};
+---
+<BaseLayout
+  title={ep.title}
+  description={description}
+  canonicalPath={`/episodes/${ep.slug}/`}
+  image={ogImage}
+  ogType="video.other"
+  publishedTime={ep.published_at ?? null}
+  jsonLd={jsonLd}
+>
+  <article>
+    <header class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Episode</p>
+        <div class="meta">
+          {ep.published_at && <span>{formatDate(ep.published_at)}</span>}
+          <span class="sep" aria-hidden="true">/</span>
+          <span>{formatDuration(ep.duration_sec)}</span>
+        </div>
+        <h1>{ep.title}</h1>
+        <p class="lead">{ep.summary[0]}</p>
+        <div class="hero-actions-row">
+          <a class="btn" href={watchUrl} target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+          <a class="text-link" href="/episodes/">All episodes</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="episode-layout">
+      <div class="episode-main">
+        <div class="episode-player">
+          <div class="embed">
+            <iframe
+              id="player"
+              src={embedUrl}
+              title={ep.title}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            ></iframe>
+          </div>
+        </div>
+
+        <section class="content-block prose" aria-labelledby="summary-heading">
+          <p class="eyebrow">Overview</p>
+          <h2 id="summary-heading">Summary</h2>
+          {ep.summary.map((para) => <p>{para}</p>)}
+        </section>
+
+        {ep.chapters.length > 0 && (
+          <section class="content-block" aria-labelledby="chapters-heading">
+            <p class="eyebrow">In this episode</p>
+            <h2 id="chapters-heading">Chapters</h2>
+            <ol class="chapter-list">
+              {ep.chapters.map((ch) => (
+                <li>
+                  <a
+                    class="chapter-link"
+                    href={youtubeWatchUrl(ep.video_id, ch.t)}
+                    data-seconds={ch.t}
+                    data-video-id={ep.video_id}
+                  >
+                    <span class="chapter-time">{ch.label}</span>
+                    <span class="chapter-title">{ch.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        <section class="content-block" aria-labelledby="sources-heading">
+          <div class="sources-panel">
+            <p class="eyebrow">The paper trail</p>
+            <h2 id="sources-heading">Sources cited</h2>
+            <p class="sources-note">Every claim in this episode is tied to the public record. Links go to the original documents where available.</p>
+            <ul class="source-list">
+              {normalizeSources(ep.sources).map((line) => {
+                const s = parseSource(line);
+                return (
+                  <li>
+                    {s.url ? (
+                      <>
+                        <a href={s.url} target="_blank" rel="noopener noreferrer">{shortLabel(s.label, 160)}</a>
+                        {s.host && <span class="source-host">{s.host}</span>}
+                        {s.suffix && <span class="muted"> {s.suffix}</span>}
+                      </>
+                    ) : (
+                      <span>{s.label}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </section>
+
+        {ep.transcript.length > 0 && (
+          <section class="content-block" aria-labelledby="transcript-heading">
+            <h2 id="transcript-heading" class="sr-only" style="position:absolute;left:-9999px;">Transcript</h2>
+            <details class="transcript">
+              <summary>Full transcript</summary>
+              <div class="transcript-body">
+                {ep.transcript.map((para) => <p>{para}</p>)}
+              </div>
+            </details>
+          </section>
+        )}
+
+        {(prev || next) && (
+          <nav class="episode-nav" aria-label="Previous and next episode">
+            <div>
+              {prev && (
+                <a class="episode-nav-link prev" href={`/episodes/${prev.data.slug}/`}>
+                  <span class="episode-nav-label">&larr; Previous</span>
+                  <span class="episode-nav-title">{prev.data.title}</span>
+                </a>
+              )}
+            </div>
+            <div>
+              {next && (
+                <a class="episode-nav-link next" href={`/episodes/${next.data.slug}/`}>
+                  <span class="episode-nav-label">Next &rarr;</span>
+                  <span class="episode-nav-title">{next.data.title}</span>
+                </a>
+              )}
+            </div>
+          </nav>
+        )}
+      </div>
+    </div>
+  </article>
+
+  <script is:inline>
+    (function () {
+      var links = document.querySelectorAll('.chapter-link[data-seconds]');
+      var player = document.getElementById('player');
+      if (!player) return;
+      links.forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          var seconds = link.getAttribute('data-seconds');
+          var videoId = link.getAttribute('data-video-id');
+          if (!seconds || !videoId) return;
+          e.preventDefault();
+          var src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoId) +
+            '?rel=0&modestbranding=1&autoplay=1&start=' + encodeURIComponent(seconds);
+          player.setAttribute('src', src);
+          var top = player.getBoundingClientRect().top + window.scrollY - 24;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+          history.replaceState(null, '', '#t=' + encodeURIComponent(seconds));
+        });
+      });
+    })();
+  </script>
+</BaseLayout>
