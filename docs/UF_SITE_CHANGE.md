@@ -1,4 +1,4 @@
-# What uf_site.py needs for the Astro site (NOT applied; uf_site.py is untouched)
+# uf_site.py changes for the Astro site (APPLIED Dec 14, 2026; see automation/tools/uf_site.py)
 
 Today uf_site.py `build()` writes finished HTML (index, episode pages, css, sitemap, robots). With Astro it only has to write one JSON file per public episode. Astro makes the pages, sitemap, robots and Resources page from those files.
 
