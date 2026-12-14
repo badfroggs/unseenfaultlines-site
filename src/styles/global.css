@@ -848,3 +848,40 @@ details.transcript summary:hover { color: var(--amber); }
 .resource-docs details summary { cursor: pointer; color: var(--amber); font-size: 0.85rem; }
 .resource-docs details ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
 .episode-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+
+/* Channel banner behind the "All episodes" page header (Butch, Dec 14 2026).
+   The banner art is shown at full width; the header is tall enough that the banner's own
+   "UNSEEN FAULTLINES" wordmark sits in the band above the heading, so the two never overlap. */
+.page-hero--banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(300px, 34vw, 470px);
+  padding: 3rem 0 2.75rem;
+  background: #0A1628 url("/brand/channel-banner-1280.webp") center 46% / 100% auto no-repeat;
+  background-image: image-set(url("/brand/channel-banner-1280.webp") 1x, url("/brand/channel-banner-2560.webp") 2x);
+}
+.page-hero--banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(10, 22, 40, 0.25) 0%, rgba(10, 22, 40, 0.05) 35%, rgba(10, 22, 40, 0.72) 72%, rgba(10, 22, 40, 0.88) 100%),
+    linear-gradient(90deg, rgba(10, 22, 40, 0.7) 0%, rgba(10, 22, 40, 0.35) 55%, rgba(10, 22, 40, 0.15) 100%);
+}
+.page-hero--banner .container { position: relative; z-index: 1; }
+.page-hero--banner .lead { color: #D6DEEA; margin-bottom: 0; }
+@media (max-width: 699px) {
+  .page-hero--banner {
+    min-height: 370px;
+    padding: 2.25rem 0 1.75rem;
+    background-size: 105% auto;
+    background-position: center 0%;
+  }
+  .page-hero--banner::before {
+    background: linear-gradient(180deg, rgba(10, 22, 40, 0.3) 0%, rgba(10, 22, 40, 0.1) 30%, rgba(10, 22, 40, 0.8) 68%, rgba(10, 22, 40, 0.92) 100%);
+  }
+}
