@@ -162,6 +162,53 @@ code {
   outline: 2px solid var(--amber);
   outline-offset: 2px;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.site-switch {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid #3a4f6d;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0c1930;
+  flex-shrink: 0;
+}
+.site-switch-seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.site-switch-seg:hover {
+  color: var(--text);
+  background: rgba(255,255,255,0.04);
+  text-decoration: none;
+}
+a.site-switch-seg:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+.site-switch-seg.is-active {
+  background: var(--amber);
+  color: #0A1628;
+}
+.header-actions .logout-btn {
+  margin-top: 0;
+}
 
 /* Sections */
 .section { margin-bottom: 32px; }
