@@ -32,6 +32,7 @@ METRICS = {
     "likes": {"label": "Likes", "kind": "flow"},
 }
 YT_CHANNEL_START = "2012-05-17"
+DATA_START = "2026-11-20"  # first Unseen Faultlines YouTube upload; admin data never starts earlier
 IG_VIEWS_START = "2026-12-11"
 BSKY_ACTOR = "unseenfaultlines.com"
 BSKY_PUBLIC = "https://public.api.bsky.app/xrpc"
@@ -773,7 +774,7 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
     notes = {k: [] for k in METRICS}
     # Views
     if yt_api_ok:
-        notes["views"].append("YouTube: daily views from YouTube Analytics (channel start 2012-05-17 onward).")
+        notes["views"].append("YouTube: daily views from YouTube Analytics, from the first Unseen Faultlines upload (Nov 20, 2026) onward.")
     elif yt_fallback_used:
         notes["views"].append("YouTube: daily views from saved analytics history (Analytics API unavailable).")
     else:
@@ -799,7 +800,7 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
     notes["views"].append("Bluesky: daily views not available from public API; left as no data.")
 
     # Subscribers
-    notes["subscribers"].append("YouTube: subscriber count rebuilt from YouTube Analytics daily subscribers gained and lost since the channel began in 2012 (it matches the recorded counts).")
+    notes["subscribers"].append("YouTube: subscriber count rebuilt from YouTube Analytics daily subscribers gained and lost counted from the channel start (it matches the recorded counts); shown from the first Unseen Faultlines upload (Nov 20, 2026).")
     fb_dates = sorted(d for d, day in (store.get("days") or {}).items() if "subscribers" in (day.get("facebook") or {}))
     ig_dates_s = [d for d, day in (store.get("days") or {}).items() if "subscribers" in (day.get("instagram") or {})]
     b_dates = [d for d, day in (store.get("days") or {}).items() if "subscribers" in (day.get("bluesky") or {})]
@@ -888,6 +889,9 @@ def build_output(store: dict, notes: dict) -> dict:
     # build days list sorted ascending, containing only known sites/metrics
     out_days = []
     for date in sorted(store.get("days", {}).keys()):
+        # Hard start: nothing before the first Unseen Faultlines YouTube upload (Nov 20, 2026).
+        if str(date)[:10] < DATA_START:
+            continue
         day = store["days"][date]
         if not isinstance(day, dict):
             continue

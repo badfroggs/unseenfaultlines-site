@@ -27,6 +27,9 @@ FB_PAGE_ID = "1472921539235790"
 FB_TOKEN_PATH = "/workspace/unseen-faultlines/automation/secrets/fb_page_token"
 
 
+DATA_START = "2026-11-20"  # first Unseen Faultlines YouTube upload; admin data never starts earlier
+
+
 def load_json(path: Path):
     with path.open("r", encoding="utf-8") as f:
         return json.load(f)
@@ -277,6 +280,10 @@ def load_chart_history(analytics_dir: Path, out_path: Path, history_path: Path |
             if p.exists():
                 data = load_json(p)
                 if isinstance(data, dict):
+                    # Hard start: drop every day before the first Unseen Faultlines upload.
+                    if isinstance(data.get("days"), dict):
+                        data = dict(data)
+                        data["days"] = {d: v for d, v in data["days"].items() if str(d)[:10] >= DATA_START}
                     return data
         except Exception:
             continue
@@ -1096,12 +1103,15 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             return f"{_label_day(start)}, {start.year}"
         return fmt_range_label(start.isoformat(), end.isoformat())
 
+    ds = parse_date(DATA_START)
     starts = {
         "day": today,
         "week": today - timedelta(days=6),
         "month": today.replace(day=1),
         "year": today.replace(month=1, day=1),
     }
+    # No period starts before the first Unseen Faultlines upload.
+    starts = {k: max(v, ds) for k, v in starts.items()}
     ranges = {}
     period_headings = {}
     for period, start in starts.items():
@@ -1479,6 +1489,9 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
         start = parse_date(ranges[period]["start"])
         end = parse_date(ranges[period]["end"])
         baseline_day = start - timedelta(days=1)
+        if baseline_day < parse_date(DATA_START):
+            # Year/All-time windows begin before the first UF upload: measure from the first upload day itself.
+            baseline_day = parse_date(DATA_START)
         parts = {}
         included = []
         excluded = []
@@ -1985,6 +1998,7 @@ def main(argv=None):
     today_snap = build_today_snapshot(platforms)
     # make sure today's snapshot reflects real values even if metric computation used prelim
     merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap, platform_days)
+    merged = [h for h in merged if str(h.get("date", ""))[:10] >= DATA_START]  # hard start: first UF upload
 
     # Recompute metrics with final merged history (so change7/30 use full history incl. today)
     youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, merged, social_latest)
@@ -2013,6 +2027,7 @@ def main(argv=None):
 
     today_snap = build_today_snapshot(platforms)
     merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap, platform_days)
+    merged = [h for h in merged if str(h.get("date", ""))[:10] >= DATA_START]  # hard start: first UF upload
 
     periods = build_periods(
         platforms, merged, chart_history, yt_page, social_latest, x_data,
