@@ -1038,7 +1038,8 @@ def _label_day(d) -> str:
 
 
 def build_periods(platforms, merged_history, chart_history, yt_page, social_latest,
-                  x_data, bsky_posts, bluesky_ok, platform_videos, today=None):
+                  x_data, bsky_posts, bluesky_ok, platform_videos, today=None,
+                  period_range_totals=None):
     """Build the six whole-page totals and per-platform cards for each date window."""
     if today is None:
         today = parse_date(TODAY)
@@ -1062,15 +1063,23 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
                 return _num(m.get("value"))
         return None
 
-    def make_tile(key, label, parts, note):
+    def short_note(parts, caveats=()):
+        segments = []
+        if parts:
+            segments.append(", ".join(parts))
+        segments.extend(caveats)
+        return " · ".join(segments) if segments else "No data"
+
+    def make_tile(key, label, parts, detail, note=None):
         clean = {}
         for name, value in parts.items():
             number = _num(value)
             if number is not None:
                 clean[name] = number
         value = sum(clean.values()) if clean else None
-        tile = {"key": key, "label": label, "value": value, "note": note,
-                "parts": clean}
+        tile = {"key": key, "label": label, "value": value,
+                "note": note if note is not None else short_note(clean),
+                "detail": detail, "parts": clean}
         if value is None:
             tile["text"] = "No data"
         return tile
@@ -1142,6 +1151,7 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
     # latest real saved reading; no reading is fabricated for a new date.
     all_followers = {}
     follower_missing = []
+    follower_missing_names = []
     for site, name in site_names:
         value = pm(site, "followers")
         if value is None:
@@ -1149,12 +1159,18 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             value = reading[1] if reading else None
         if value is None:
             follower_missing.append(f"{name} has no current or saved follower count")
+            follower_missing_names.append(name)
         else:
             all_followers[name] = value
     all_follower_note = "All time: " + ", ".join(f"{n} {v}" for n, v in all_followers.items())
     if follower_missing:
         all_follower_note += "; " + "; ".join(follower_missing)
-    all_followers_tile = make_tile("followers", "Total followers", all_followers, all_follower_note)
+    follower_caveats = []
+    if follower_missing_names:
+        follower_caveats.append("no follower count: " + ", ".join(follower_missing_names))
+    all_followers_tile = make_tile(
+        "followers", "Total followers", all_followers, all_follower_note,
+        note=short_note(all_followers, follower_caveats))
 
     # Current all-time views. X supplies impressions; Bluesky has no views metric.
     xr = (x_data or {}).get("recentPosts") if isinstance(x_data, dict) else None
@@ -1170,6 +1186,7 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
     }
     all_views = {}
     view_missing = []
+    view_missing_names = []
     for site, name in site_names:
         value = all_view_values[site]
         if value is not None:
@@ -1178,12 +1195,20 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             view_missing.append("Bluesky does not share views")
         else:
             view_missing.append(f"{name} has no current views total")
+            view_missing_names.append(name)
     all_view_note = "All time, views/impressions: " + ", ".join(
         f"{name} {value}" + (" impressions" if name == "X" else "")
         for name, value in all_views.items())
     if view_missing:
         all_view_note += "; " + "; ".join(view_missing)
-    all_views_tile = make_tile("views", "Total views", all_views, all_view_note)
+    view_caveats = []
+    if view_missing_names:
+        view_caveats.append("no current total: " + ", ".join(view_missing_names))
+    if "Bluesky does not share views" in view_missing:
+        view_caveats.append("Bluesky has no views")
+    all_views_tile = make_tile(
+        "views", "Total views", all_views, all_view_note,
+        note=short_note(all_views, view_caveats))
 
     # All-time post totals use each platform's current total, including platforms
     # whose recent-post list is unavailable offline (Bluesky uses saved history).
@@ -1206,6 +1231,7 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
 
     all_posts = {}
     post_missing = []
+    post_missing_names = []
     for site, name in site_names:
         metric_key = "videos" if site in ("youtube", "tiktok", "rumble") else "posts"
         value = pm(site, metric_key)
@@ -1213,12 +1239,18 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             value = saved_post_count(site)
         if value is None:
             post_missing.append(f"{name} has no current post/video total")
+            post_missing_names.append(name)
         else:
             all_posts[name] = value
     all_post_note = "All time: " + ", ".join(f"{n} {v}" for n, v in all_posts.items())
     if post_missing:
         all_post_note += "; " + "; ".join(post_missing)
-    all_posts_tile = make_tile("posts", "Total posts", all_posts, all_post_note)
+    post_caveats = []
+    if post_missing_names:
+        post_caveats.append("no post total: " + ", ".join(post_missing_names))
+    all_posts_tile = make_tile(
+        "posts", "Total posts", all_posts, all_post_note,
+        note=short_note(all_posts, post_caveats))
 
     def sum_items(items, field):
         if not isinstance(items, list):
@@ -1278,6 +1310,7 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
                        ("shares", "Total shares and reposts")):
         parts = {}
         missing = []
+        missing_names = []
         for site, name in site_names:
             value = current_engagement(site, key)
             all_engagement_values[(site, key)] = value
@@ -1285,18 +1318,26 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
                 parts[name] = value
             elif site == "bluesky" and not bluesky_ok:
                 missing.append("Bluesky current post totals are unavailable offline")
+                missing_names.append(name)
             elif site == "youtube" and key == "shares":
                 missing.append("YouTube has no shares total in the source data")
+                missing_names.append(name)
             elif site == "rumble" and key == "shares":
                 missing.append("Rumble shares are blank")
+                missing_names.append(name)
             else:
                 missing.append(f"{name} has no current {key} total")
+                missing_names.append(name)
         note = "All time: " + ", ".join(f"{n} {v}" for n, v in parts.items())
         if key == "likes" and "Facebook" in parts:
             note += " (Facebook counts reactions as likes)"
         if missing:
             note += "; " + "; ".join(missing)
-        all_engagement_tiles[key] = make_tile(key, label, parts, note)
+        caveats = []
+        if missing_names:
+            caveats.append(f"no current {key} total: " + ", ".join(missing_names))
+        all_engagement_tiles[key] = make_tile(
+            key, label, parts, note, note=short_note(parts, caveats))
 
     # FLOW readings are strictly the stored per-day values in chart-history.
     daily = {"views": {site: [] for site, _name in site_names},
@@ -1320,20 +1361,11 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
         for site in daily[kind]:
             daily[kind][site].sort(key=lambda item: item[0])
 
-    # Instagram's daily sums cannot be combined with the other platforms when
-    # they exceed the network's own all-time total.
-    instagram_exclusion = {}
-    for kind in ("views", "likes"):
-        entries = daily[kind]["instagram"]
-        daily_total = sum(value for _day, value in entries)
-        current_total = all_view_values["instagram"] if kind == "views" else all_engagement_values.get(("instagram", "likes"))
-        if entries and current_total is not None and daily_total > current_total:
-            instagram_exclusion[kind] = (
-                f"Instagram excluded: daily history does not match its all-time total "
-                f"({daily_total} daily vs {current_total} all time)")
-        elif entries and current_total is None:
-            instagram_exclusion[kind] = (
-                "Instagram excluded: daily history cannot be checked against an all-time total")
+    # Instagram's stored daily rows are not reliable range totals. Only the
+    # optional, explicitly saved range totals may contribute to these windows.
+    instagram_ranges = {}
+    if isinstance(period_range_totals, dict) and isinstance(period_range_totals.get("instagram"), dict):
+        instagram_ranges = period_range_totals["instagram"]
 
     def daily_tile(period, kind):
         start = parse_date(ranges[period]["start"])
@@ -1341,12 +1373,25 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
         parts = {}
         included = []
         excluded = []
+        no_daily_names = []
+        instagram_missing = False
         for site, name in site_names:
             if site == "bluesky" and kind == "views":
                 excluded.append("Bluesky does not share views")
                 continue
-            if site == "instagram" and kind in instagram_exclusion:
-                excluded.append(instagram_exclusion[kind])
+            if site == "instagram":
+                saved = instagram_ranges.get(period)
+                value = _num(saved.get(kind)) if isinstance(saved, dict) else None
+                if value is None:
+                    excluded.append("Instagram: no range total saved")
+                    instagram_missing = True
+                else:
+                    parts[name] = value
+                    included.append(f"Instagram {value} (saved {period} range total)")
+                continue
+            if site in ("tiktok", "rumble"):
+                excluded.append(f"no daily {kind} history for {name}")
+                no_daily_names.append(name)
                 continue
             entries = [(day, value) for day, value in daily[kind][site] if start <= day <= end]
             if entries:
@@ -1359,15 +1404,24 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
                 latest_day = max(day for day, _value in daily[kind][site] if day <= end) if any(day <= end for day, _value in daily[kind][site]) else None
                 lag = f" (latest {_label_day(latest_day)})" if latest_day else ""
                 excluded.append(f"{name} has no daily {kind} in this period{lag}")
+                no_daily_names.append(name)
             else:
                 excluded.append(f"no daily {kind} history for {name}")
+                no_daily_names.append(name)
         metric_label = "views/impressions" if kind == "views" else "likes"
         note = f"{period_headings[period]}, daily {metric_label}: "
         note += ", ".join(included) if included else "No platform has dated data"
         if excluded:
             note += "; " + "; ".join(excluded)
+        caveats = []
+        if instagram_missing:
+            caveats.append("Instagram: no range total saved")
+        if no_daily_names:
+            caveats.append("no daily data: " + ", ".join(no_daily_names))
+        if kind == "views":
+            caveats.append("Bluesky has no views")
         label = "Total views" if kind == "views" else "Total likes"
-        return make_tile(kind, label, parts, note)
+        return make_tile(kind, label, parts, note, note=short_note(parts, caveats))
 
     # Dated publish lists for period post counts. None means that the platform's
     # dated list is unavailable, not that it published zero posts.
@@ -1388,10 +1442,13 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
         included = []
         excluded = []
         undated = []
+        no_publish_names = []
+        undated_names = []
         for site, name in site_names:
             items, date_key = post_sources[site]
             if items is None:
                 excluded.append(f"{name} has no dated publish list")
+                no_publish_names.append(name)
                 continue
             count = 0
             missing_dates = 0
@@ -1405,12 +1462,18 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             included.append(f"{name} {count}")
             if missing_dates:
                 undated.append(f"{missing_dates} {name} item(s) without publish dates were excluded")
+                undated_names.append(name)
         note = f"{period_headings[period]}, published: " + (", ".join(included) if included else "No dated publish lists")
         if excluded:
             note += "; " + "; ".join(excluded)
         if undated:
             note += "; " + "; ".join(undated)
-        return make_tile("posts", "Total posts", parts, note)
+        caveats = []
+        if no_publish_names:
+            caveats.append("no publish list: " + ", ".join(no_publish_names))
+        if undated_names:
+            caveats.append("undated items: " + ", ".join(undated_names))
+        return make_tile("posts", "Total posts", parts, note, note=short_note(parts, caveats))
 
     def followers_gained_tile(period):
         start = parse_date(ranges[period]["start"])
@@ -1419,16 +1482,21 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
         parts = {}
         included = []
         excluded = []
+        no_earlier_names = []
+        no_recent_names = []
         for site, name in site_names:
             baseline = latest_level(site, baseline_day)
             latest = latest_level(site, end)
             if baseline is None:
                 excluded.append(f"{name} excluded: no recorded count on or before {_label_day(baseline_day)}")
+                no_earlier_names.append(name)
             elif latest is None:
                 excluded.append(f"{name} excluded: no recorded count on or before {_label_day(end)}")
+                no_recent_names.append(name)
             elif parse_date(latest[0]) <= baseline_day:
                 # The newest reading is from before the period started; do not treat it as a reading inside the period.
                 excluded.append(f"{name} excluded: no new follower count recorded in this period (latest {fmt_date_label(latest[0])})")
+                no_recent_names.append(name)
             else:
                 gained = latest[1] - baseline[1]
                 parts[name] = gained
@@ -1439,7 +1507,95 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
         note += ", ".join(included) if included else "No platform has both baseline and ending counts"
         if excluded:
             note += "; " + "; ".join(excluded)
-        return make_tile("followers", "Followers gained", parts, note)
+        caveats = []
+        if no_earlier_names:
+            caveats.append("no earlier count: " + ", ".join(no_earlier_names))
+        if no_recent_names:
+            caveats.append("no new count: " + ", ".join(no_recent_names))
+        return make_tile("followers", "Followers gained", parts, note, note=short_note(parts, caveats))
+
+    # Current-year totals are cumulative when all known posts are from this
+    # year. A platform with an older dated post retains its daily-sum method.
+    pre_year_sites = set()
+    year_start = parse_date(ranges["year"]["start"])
+    year_end = parse_date(ranges["year"]["end"])
+    for site, _name in site_names:
+        items, date_key = post_sources[site]
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            day = _denver_day(item.get(date_key)) if isinstance(item, dict) else None
+            if day is not None and day < year_start:
+                pre_year_sites.add(site)
+                break
+
+    def year_cumulative_tile(kind):
+        all_tile = all_views_tile if kind == "views" else all_engagement_tiles["likes"]
+        all_values = all_view_values if kind == "views" else {
+            site: all_engagement_values.get((site, "likes")) for site, _name in site_names
+        }
+        parts = {}
+        included = []
+        excluded = []
+        daily_fallback_names = []
+        no_daily_names = []
+        no_current_names = []
+        for site, name in site_names:
+            if site == "bluesky" and kind == "views":
+                excluded.append("Bluesky does not share views")
+                continue
+            if site in pre_year_sites:
+                entries = [(day, value) for day, value in daily[kind][site]
+                           if year_start <= day <= year_end]
+                if entries:
+                    value = sum(value for _day, value in entries)
+                    parts[name] = value
+                    included.append(
+                        f"{name} {value} (daily sum; has posts before {fmt_date_label(year_start)})")
+                    daily_fallback_names.append(name)
+                else:
+                    excluded.append(
+                        f"{name} has posts before {fmt_date_label(year_start)} but no daily {kind} in Year")
+                    no_daily_names.append(name)
+                continue
+            value = all_values.get(site)
+            if value is not None:
+                parts[name] = value
+                suffix = " impressions" if site == "x" and kind == "views" else ""
+                included.append(f"{name} {value}{suffix} (current cumulative total)")
+            else:
+                excluded.append(f"{name} has no current {kind} total")
+                no_current_names.append(name)
+        metric_label = "views/impressions" if kind == "views" else "likes"
+        detail = f"Year, {metric_label} (current cumulative totals except pre-year platforms): "
+        detail += ", ".join(included) if included else "No platform has a current total"
+        detail += ("; the 2012-2015 YouTube channel history is not added"
+                   if kind == "views" else "")
+        if excluded:
+            detail += "; " + "; ".join(excluded)
+        caveats = []
+        if no_current_names:
+            caveats.append("no current total: " + ", ".join(no_current_names))
+        if no_daily_names:
+            caveats.append("no daily data: " + ", ".join(no_daily_names))
+        if daily_fallback_names:
+            caveats.append("daily sum (pre-year posts): " + ", ".join(daily_fallback_names))
+        if kind == "views":
+            caveats.append("Bluesky has no views")
+        label = "Total views" if kind == "views" else "Total likes"
+        # With no pre-year posts this is exactly the All time tile's short note.
+        note = all_tile["note"] if not pre_year_sites else short_note(parts, caveats)
+        return make_tile(kind, label, parts, detail, note=note)
+
+    def year_engagement_tile(kind):
+        # Every post on every platform is from the current year, so the year's comments/shares
+        # equal the current all-time totals (there is no dated comment/share history).
+        base = dict(all_engagement_tiles[kind])
+        base["detail"] = "Year (Jan 1-" + _label_day(today) + "), current totals; every post is from this year. " + str(base.get("detail") or base.get("note") or "")
+        return base
+
+    year_views_tile = year_cumulative_tile("views")
+    year_likes_tile = year_cumulative_tile("likes")
 
     all_tiles_by_key = {
         "followers": all_followers_tile,
@@ -1459,13 +1615,14 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             shares_note = (f"{period_headings[period]}: no dated share/repost history for "
                            + ", ".join(name for _site, name in site_names)
                            + "; current totals cannot be allocated to this period")
+            no_dated_note = "no dated data: " + ", ".join(name for _site, name in site_names)
             tiles_by_key = {
                 "followers": followers_gained_tile(period),
-                "views": daily_tile(period, "views"),
+                "views": year_views_tile if period == "year" else daily_tile(period, "views"),
                 "posts": published_tile(period),
-                "likes": daily_tile(period, "likes"),
-                "comments": make_tile("comments", "Total comments and replies", {}, comments_note),
-                "shares": make_tile("shares", "Total shares and reposts", {}, shares_note),
+                "likes": year_likes_tile if period == "year" else daily_tile(period, "likes"),
+                "comments": year_engagement_tile("comments") if period == "year" else make_tile("comments", "Total comments and replies", {}, comments_note, note=no_dated_note),
+                "shares": year_engagement_tile("shares") if period == "year" else make_tile("shares", "Total shares and reposts", {}, shares_note, note=no_dated_note),
             }
         cards = {site: {} for site, _name in site_names}
         for site, name in site_names:
@@ -1755,6 +1912,8 @@ def main(argv=None):
     x_path = Path(args.x_file) if args.x_file else None
     out_path = Path(args.out)
     history_path = Path(args.history)
+    period_range_totals, _ = safe_load(
+        history_path.parent / "period-range-totals.json", "period-range-totals.json")
 
     yt_page, _ = safe_load(analytics_dir / "yt-page-data.json", "yt-page-data.json")
     yt_history, _ = safe_load(analytics_dir / "yt-history.json", "yt-history.json")
@@ -1858,6 +2017,7 @@ def main(argv=None):
     periods = build_periods(
         platforms, merged, chart_history, yt_page, social_latest, x_data,
         bsky_posts, bluesky_platform.get("status") == "ok", platform_videos,
+        period_range_totals=period_range_totals,
     )
     # Keep the legacy key usable for older consumers, but with the same six
     # whole-platform tiles as All time. The frontend reads periods directly.

@@ -113,6 +113,38 @@
     }
     el._ufAnimation = requestAnimationFrame(frame);
   }
+  function closeTileDetails(card) {
+    var panel = card.querySelector('.tile-details'), btn = card.querySelector('.more-details-btn');
+    if (panel) panel.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  function closeAllTileDetails(except) {
+    overviewCards.forEach(function (c) { if (c !== except) closeTileDetails(c); });
+  }
+  function bindTileDetails() {
+    var host = $('summaryStrip');
+    if (!host || host._ufDetailsBound) return;
+    host._ufDetailsBound = true;
+    host.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.more-details-btn, .tile-details-close') : null;
+      if (!btn) return;
+      var card = btn.closest('.summary-card');
+      var panel = card.querySelector('.tile-details');
+      if (btn.classList.contains('tile-details-close') || !panel.hidden) { closeTileDetails(card); return; }
+      closeAllTileDetails(card);
+      panel.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      // Keep the popover inside the viewport on narrow screens.
+      panel.style.left = ''; panel.style.right = '';
+      var r = panel.getBoundingClientRect();
+      if (r.right > window.innerWidth - 8) { panel.style.left = 'auto'; panel.style.right = '0'; }
+    });
+    document.addEventListener('click', function (e) {
+      if (!(e.target.closest && e.target.closest('.summary-card'))) closeAllTileDetails(null);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAllTileDetails(null); });
+  }
+
   function renderOverview(data) {
     var host = $('summaryStrip');
     if (!host) return;
@@ -120,7 +152,9 @@
     if (overviewCards.length !== tiles.length) {
       host.innerHTML = tiles.map(function () {
         return '<div class="summary-card"><p class="summary-label"></p>' +
-          '<p class="summary-value"></p><p class="summary-note"></p></div>';
+          '<p class="summary-value"></p>' +
+          '<button type="button" class="more-details-btn" aria-expanded="false">More details…</button>' +
+          '<div class="tile-details" role="dialog" hidden><button type="button" class="tile-details-close" aria-label="Close details">×</button><p class="tile-details-text"></p></div></div>';
       }).join('');
       overviewCards = Array.prototype.slice.call(host.querySelectorAll('.summary-card'));
       overviewHasRendered = false;
@@ -128,7 +162,10 @@
     tiles.forEach(function (raw, index) {
       var tile = safeObj(raw), card = overviewCards[index];
       card.querySelector('.summary-label').textContent = tile.label || '';
-      card.querySelector('.summary-note').textContent = tile.note || '';
+      var detail = tile.detail || tile.note || 'No details available.';
+      var summary = tile.note && tile.note !== detail ? tile.note + '. ' : '';
+      card.querySelector('.tile-details-text').textContent = summary + detail;
+      closeTileDetails(card);
       setOverviewValue(card.querySelector('.summary-value'), tile, overviewHasRendered);
     });
     overviewHasRendered = true;
@@ -573,7 +610,7 @@
   }
 
   function init(){
-    bindPeriodFilter(); bindFilters(); bindTableSort();
+    bindPeriodFilter(); bindTileDetails(); bindFilters(); bindTableSort();
     loadRecommendation(); // separate fetch; failure must not trigger the page error
     fetch(DATA_URL, { cache: 'no-store' })
       .then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); })
