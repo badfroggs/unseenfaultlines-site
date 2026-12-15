@@ -2,6 +2,7 @@
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
+import { socialLinks } from '../data/social';
 
 interface Props {
   title: string;
@@ -25,6 +26,15 @@ const {
 
 const site = Astro.site?.toString() ?? 'https://unseenfaultlines.com';
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, site).toString();
+// Site-wide Organization data so search engines and AI answer engines link the profiles to the brand.
+const orgJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Unseen Faultlines',
+  url: new URL('/', site).toString(),
+  logo: new URL('/brand/emblem-v3.png', site).toString(),
+  sameAs: socialLinks.map((s) => s.href),
+};
 const imageUrl = image.startsWith('http') ? image : new URL(image, site).toString();
 const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Faultlines`;
 ---
@@ -51,6 +61,7 @@ const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Fau
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageUrl} />
 
+    <script type="application/ld+json" set:html={JSON.stringify(orgJsonLd)} />
     {jsonLd && (
       <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     )}

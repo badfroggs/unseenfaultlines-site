@@ -1,4 +1,5 @@
-﻿---
+---
+import { socialLinks } from '../data/social';
 const year = new Date().getFullYear();
 ---
 <footer class="site-footer">
@@ -10,14 +11,68 @@ const year = new Date().getFullYear();
         <p class="footer-tagline">A documentary record of the systems we depend on&mdash;and the public evidence behind how they hold, and how they fail.</p>
       </div>
     </div>
-    <nav class="footer-nav" aria-label="Footer">
-      <a href="/episodes/">All episodes</a>
-      <a href="/resources/">Resources</a>
-      <a href="https://www.youtube.com/@UnseenFaultLines" target="_blank" rel="noopener noreferrer">YouTube</a>
-    </nav>
+    <div class="footer-links">
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="/episodes/">All episodes</a>
+        <a href="/resources/">Resources</a>
+        <a href="https://www.youtube.com/@UnseenFaultLines" target="_blank" rel="noopener noreferrer">YouTube</a>
+      </nav>
+      <nav class="footer-social" aria-label="Unseen Faultlines on social media">
+        {socialLinks.map((s) => (
+          <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`Unseen Faultlines on ${s.name} (opens in a new tab)`} title={s.name}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={s.path} /></svg>
+          </a>
+        ))}
+      </nav>
+    </div>
   </div>
   <div class="footer-bottom">
     <span>&copy; {year} Unseen Faultlines</span>
     <span>Every claim sourced. Every source linked.</span>
   </div>
 </footer>
+
+<style>
+  .footer-links {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    align-items: flex-start;
+  }
+  .footer-social {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem;
+    margin-left: -0.5rem;
+  }
+  .footer-social a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    color: var(--muted);
+    opacity: 0.7;
+    border-radius: 4px;
+    transition: opacity var(--transition), color var(--transition);
+  }
+  .footer-social a:hover,
+  .footer-social a:focus-visible {
+    opacity: 1;
+    color: var(--text);
+  }
+  .footer-social a:focus-visible {
+    outline: 2px solid var(--muted);
+    outline-offset: 1px;
+  }
+  .footer-social svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    display: block;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .footer-social a { transition: none; }
+  }
+</style>
