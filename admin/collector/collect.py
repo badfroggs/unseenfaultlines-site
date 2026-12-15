@@ -1066,6 +1066,134 @@ def generated_label(now: datetime) -> str:
     return f"{month_day}, {hour}:{minute} {ampm} MT"
 
 
+# ---------------------------------------------------------------------------
+# Per-platform status for the "Coming up" schedule (YT / FB / X / IG).
+# Stages: backlog, in_progress, scheduled, posted, canceled, failed, nodata.
+# Only statuses that a real file records are used; anything else is "nodata".
+# ---------------------------------------------------------------------------
+SCHEDULE_STAGES = ("backlog", "in_progress", "scheduled", "posted", "canceled", "failed", "nodata")
+
+
+def _norm_title(t) -> str:
+    t = str(t or "").lower().replace("#shorts", "")
+    return "".join(ch for ch in t if ch.isalnum())
+
+
+def _parse_iso(s):
+    if not s:
+        return None
+    try:
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def build_schedule_status(upcoming: list, analytics_dir: Path, social_latest, x_data) -> list:
+    """Attach videoId + platforms{yt,fb,x,ig} to each upcoming item, using only real records."""
+    uf_root = Path(analytics_dir).parent
+    state = uf_root / "automation" / "state"
+    now = datetime.now(timezone.utc)
+
+    up_file, _ = safe_load(Path(analytics_dir) / "upcoming.json", "upcoming.json")
+    up_by_title = {}
+    for u in ((up_file or {}).get("upcoming") or []):
+        if u.get("video_id"):
+            up_by_title[_norm_title(u.get("title"))] = u.get("video_id")
+
+    uploads, _ = safe_load(state / "uploads.json", "uploads.json")
+    up_videos = (uploads or {}).get("videos") or {}
+    by_vid = {v.get("video_id"): (k, v) for k, v in up_videos.items() if isinstance(v, dict)}
+
+    yt_live, _ = safe_load(state / "yt-live.json", "yt-live.json")
+    live_by_vid = {v.get("video_id"): v for v in ((yt_live or {}).get("videos") or [])}
+
+    fb_state, _ = safe_load(state / "posted.json", "posted.json")
+    fb_by_vid = {}
+    for p in ((fb_state or {}).get("posts") or []):
+        if p.get("youtube_id"):
+            fb_by_vid[p["youtube_id"]] = p
+    fb_live_ids = {p.get("id") for p in (((social_latest or {}).get("facebook") or {}).get("posts") or [])}
+
+    ig_state, _ = safe_load(state / "ig_posted.json", "ig_posted.json")
+    ig_shas = {r.get("sha256") for r in ((ig_state or {}).get("reels") or []) if r.get("sha256")}
+    ig_files = {r.get("file") for r in ((ig_state or {}).get("reels") or []) if r.get("file")}
+
+    xlog_text = ""
+    try:
+        xlog_text = (uf_root / "x-profile" / "post-log.md").read_text(encoding="utf-8")
+    except Exception:
+        xlog_text = ""
+    # Only count lines that record an actual X status URL (skip/"not posted" lines have none).
+    x_posted_lines = [ln for ln in xlog_text.splitlines() if "x.com/UnseenFaultline/status/" in ln]
+    x_recent_ids = {p.get("id") for p in ((x_data or {}).get("recentPosts") or [])}
+
+    out = []
+    for it in upcoming:
+        it = dict(it)
+        vid = up_by_title.get(_norm_title(it.get("title")))
+        it["videoId"] = vid
+        plats = {"yt": "nodata", "fb": "nodata", "x": "nodata", "ig": "nodata"}
+        src = {}
+
+        # YouTube: live check file (Data API) first, else the upcoming list status.
+        lv = live_by_vid.get(vid) if vid else None
+        if lv:
+            st = lv.get("status")
+            if st == "scheduled":
+                plats["yt"] = "scheduled"
+            elif st == "public":
+                plats["yt"] = "posted"
+            elif st == "held":
+                plats["yt"] = "backlog"
+            src["yt"] = "automation/state/yt-live.json"
+        if plats["yt"] == "nodata":
+            s0 = str(it.get("status") or "").lower()
+            if s0 == "scheduled":
+                plats["yt"] = "scheduled"
+            elif s0 == "planned":
+                plats["yt"] = "backlog"
+            elif s0 in ("posted", "published", "live"):
+                plats["yt"] = "posted"
+            src["yt"] = "analytics/yt-page-data.json upcoming"
+
+        key, upv = by_vid.get(vid, (None, None)) if vid else (None, None)
+        kind = (lv or {}).get("kind") or (upv or {}).get("kind")
+
+        if vid:
+            # Facebook: Page posts are main episodes only (Shorts are not posted to the Page -> no record -> nodata).
+            fp = fb_by_vid.get(vid)
+            if fp:
+                sched = _parse_iso(fp.get("scheduled_publish_time"))
+                if fp.get("facebook_post_id") and fp.get("facebook_post_id") in fb_live_ids:
+                    plats["fb"] = "posted"
+                elif sched and sched > now:
+                    plats["fb"] = "scheduled"
+                elif sched and sched <= now:
+                    plats["fb"] = "posted"
+                elif not sched and fp.get("posted_at"):
+                    plats["fb"] = "posted"
+                src["fb"] = "automation/state/posted.json"
+
+            # Instagram: Reels are Shorts only; posted if the Short's file/sha is in ig_posted.json.
+            if kind == "short" and upv:
+                sha = upv.get("sha256")
+                fname = Path(str(upv.get("file") or "")).name
+                if (sha and sha in ig_shas) or (fname and fname in ig_files):
+                    plats["ig"] = "posted"
+                    src["ig"] = "automation/state/ig_posted.json"
+
+            # X: posted if the X post log records this video ID on a line with an X status URL.
+            if any(vid in ln for ln in x_posted_lines):
+                plats["x"] = "posted"
+                src["x"] = "x-profile/post-log.md"
+
+        it["platforms"] = plats
+        it["platformSources"] = src
+        out.append(it)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build UF admin stats.json")
     ap.add_argument("--analytics", default="/workspace/unseen-faultlines/analytics", help="Directory containing yt-page-data.json, yt-history.json, social-latest.json, social-history.json")
@@ -1167,6 +1295,11 @@ def main(argv=None):
         "facebook": facebook_platform,
         "instagram": instagram_platform,
     }
+    try:
+        upcoming = build_schedule_status(upcoming, analytics_dir, social_latest, x_data)
+    except Exception as e:
+        print(f"schedule status skipped: {e.__class__.__name__}", file=sys.stderr)
+
     # Inject chart-history for overview helpers (FB follower baseline / last day) without leaking into output.
     fb_views_all, _fb_views_28, fb_last_day = fb_views_from_chart_history(chart_history or {})
     platforms["_chartHistory"] = chart_history or {}

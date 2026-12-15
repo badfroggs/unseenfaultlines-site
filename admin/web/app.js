@@ -218,11 +218,48 @@
     btns.forEach(function(btn){ btn.addEventListener('click', function(){ state.episodeFilter = btn.getAttribute('data-filter')||'all'; btns.forEach(function(b){ b.classList.toggle('active', b===btn); }); renderEpisodes(); }); });
   }
 
+  // Coming up: schedule table with per-platform status dots (YT / FB / X / IG).
+  var SCHED_PLATFORMS=[['yt','YouTube'],['fb','Facebook'],['x','X'],['ig','Instagram']];
+  var SCHED_STAGES={
+    backlog:{label:'Backlog',cls:'st-backlog'},
+    in_progress:{label:'In progress',cls:'st-progress'},
+    scheduled:{label:'Scheduled',cls:'st-scheduled'},
+    posted:{label:'Posted',cls:'st-posted'},
+    canceled:{label:'Canceled',cls:'st-canceled'},
+    failed:{label:'Failed',cls:'st-failed'},
+    nodata:{label:'No data',cls:'st-nodata'}
+  };
+  var SCHED_ACTIVE={backlog:1,in_progress:1,scheduled:1};
+  var schedShowHidden=false;
+  function schedStageFromStatus(st){
+    var s=String(st||'').toLowerCase();
+    if(s==='scheduled') return 'scheduled';
+    if(s==='planned') return 'backlog';
+    if(s==='posted'||s==='published'||s==='live') return 'posted';
+    return 'nodata';
+  }
   function renderUpcoming(data){
-    var list=$('upcomingList'); if(!list) return; var items=safeArr(data.upcoming);
-    if(!items.length){ list.innerHTML='<li class="upcoming-item"><span class="muted">Nothing scheduled yet.</span></li>'; return; }
-    var html=''; items.forEach(function(it){ if(!it) return; html += '<li class="upcoming-item"><div class="upcoming-date">'+esc(fmtDate(it.date))+'</div><div class="upcoming-body"><p class="upcoming-title">'+esc(it.title||'Untitled')+'</p><p class="upcoming-meta">'+(it.type?'<span class="type-badge">'+esc(it.type)+'</span>':'')+(it.status?esc(it.status):'')+'</p></div></li>'; });
-    list.innerHTML=html;
+    var box=$('upcomingList'); if(!box) return; var items=safeArr(data.upcoming).filter(function(it){return !!it;});
+    if(!items.length){ box.innerHTML='<p class="muted" style="padding:14px 20px;">Nothing scheduled yet.</p>'; return; }
+    function platsOf(it){ var p=it.platforms||{}; var o={}; SCHED_PLATFORMS.forEach(function(pp){ o[pp[0]]=SCHED_STAGES[p[pp[0]]]?p[pp[0]]:(pp[0]==='yt'?schedStageFromStatus(it.status):'nodata'); }); return o; }
+    function isFinished(it){ var p=platsOf(it); return !SCHED_PLATFORMS.some(function(pp){ return SCHED_ACTIVE[p[pp[0]]]; }); }
+    var hiddenCount=items.filter(isFinished).length;
+    function dot(name,val){ var s=SCHED_STAGES[val]||SCHED_STAGES.nodata; var lab=name+': '+s.label; return '<span class="dot '+s.cls+'" title="'+esc(lab)+'" aria-label="'+esc(lab)+'" role="img"></span>'; }
+    function shortDate(it){ if(!it.date) return it.when?esc(it.when):'—'; var d=parseDate(it.date); if(!d) return esc(it.date); var wd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]; return '<span class="sd-wd">'+wd+'</span> '+MONTHS[d.getUTCMonth()]+' '+d.getUTCDate(); }
+    var rows=items.map(function(it){
+      var p=platsOf(it); var fin=isFinished(it);
+      var cells=SCHED_PLATFORMS.map(function(pp){ return '<td class="c-plat">'+dot(pp[1],p[pp[0]])+'</td>'; }).join('');
+      return '<tr'+(fin?' class="is-finished"':'')+'><td class="c-date">'+shortDate(it)+'</td>'+
+        '<td class="c-title"><p class="upcoming-title">'+esc(it.title||'Untitled')+'</p><p class="upcoming-meta">'+(it.type?'<span class="type-badge">'+esc(it.type)+'</span>':'')+(it.status?esc(it.status):'')+'</p></td>'+cells+'</tr>';
+    }).join('');
+    var legend=['backlog','in_progress','scheduled','posted','canceled','failed','nodata'].map(function(k){ return '<span class="leg"><span class="dot '+SCHED_STAGES[k].cls+'" aria-hidden="true"></span>'+SCHED_STAGES[k].label+'</span>'; }).join('');
+    box.innerHTML='<table class="sched-table"><thead><tr><th scope="col" class="c-date">Date</th><th scope="col" class="c-title">Title</th>'+
+      SCHED_PLATFORMS.map(function(pp){ return '<th scope="col" class="c-plat" title="'+pp[1]+'"><abbr title="'+pp[1]+'">'+pp[0].toUpperCase()+'</abbr></th>'; }).join('')+
+      '</tr></thead><tbody id="upcomingBody"'+(schedShowHidden?' class="show-finished"':'')+'>'+rows+'</tbody></table>'+
+      '<div class="sched-footer"><div class="sched-legend" aria-label="Status colors">'+legend+'</div>'+
+      '<button type="button" id="schedToggle" class="sched-toggle" aria-expanded="'+schedShowHidden+'">'+(schedShowHidden?'Hide finished':'Show hidden ('+hiddenCount+')')+'</button></div>';
+    var btn=$('schedToggle');
+    if(btn) btn.addEventListener('click', function(){ schedShowHidden=!schedShowHidden; renderUpcoming(data); var b=$('schedToggle'); if(b) b.focus(); });
   }
   function renderXPosts(data){
     var tbody=$('xPostsBody'); if(!tbody) return; var posts=safeArr(data.xPosts);
@@ -380,7 +417,7 @@
         $('chartYtViews').innerHTML='<div class="chart-empty">No data loaded.</div>';
         $('chartFollowers').innerHTML='<div class="chart-empty">No data loaded.</div>';
         $('episodesBody').innerHTML='<tr><td colspan="9" class="empty-cell">No data loaded.</td></tr>';
-        $('upcomingList').innerHTML='<li class="muted" style="padding:14px 20px;">No data loaded.</li>';
+        $('upcomingList').innerHTML='<p class="muted" style="padding:14px 20px;">No data loaded.</p>';
         $('xPostsBody').innerHTML='<tr><td colspan="6" class="empty-cell">No data loaded.</td></tr>';
         $('bskyPostsBody').innerHTML='<tr><td colspan="5" class="empty-cell">No data loaded.</td></tr>';
       });
