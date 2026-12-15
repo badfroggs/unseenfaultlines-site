@@ -308,14 +308,36 @@
     renderSummary(data); renderOverviewExtra(data); renderPlatforms(data); renderTrafficSources(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data);
   }
   var REC_URL = './data/recommendations.json';
+  function recDecision(v){ var s=String(v||'').trim().toLowerCase(); return s==='approved'?'approved':(s==='denied'?'denied':(s==='pending'?'pending':'unknown')); }
+  function recStage(v){ var s=String(v||'').trim().toLowerCase().replace(/[_\s]+/g,'-'); if(s==='not-started'||s==='notstarted') return 'not-started'; if(s==='in-progress'||s==='inprogress') return 'in-progress'; if(s==='done'||s==='complete'||s==='completed') return 'done'; return 'unknown'; }
+  function pickNewestRecommendation(data) {
+    var obj = safeObj(data);
+    // New format: {items: [...]}. Also accept legacy single-note shape.
+    var raw = Array.isArray(obj.items) ? obj.items.slice() : (obj.text || obj.note || obj.summary ? [obj] : []);
+    var items = [];
+    for (var i = 0; i < raw.length; i++) {
+      var it = safeObj(raw[i]);
+      if (!it || (!it.note && !it.summary && !it.text)) continue;
+      items.push({ item: it, idx: i, date: String(it.date || ''), current: it.current === true, decision: recDecision(it.decision), stage: recStage(it.stage) });
+    }
+    if (!items.length) return null;
+    items.sort(function(a,b){ if(a.date !== b.date) return a.date < b.date ? 1 : -1; return b.idx - a.idx; }); // newest first, tie=last in list
+    for (var j = 0; j < items.length; j++) { if (items[j].current) return items[j].item; }
+    for (var k = 0; k < items.length; k++) { if (items[k].decision === 'approved' && items[k].stage === 'in-progress') return items[k].item; }
+    return items[0].item;
+  }
   function renderRecommendation(data){
     var section = $('aiNote');
     var textEl = $('aiNoteText');
     var metaEl = $('aiNoteMeta');
     var linkEl = $('aiNoteLink');
     if (!section || !textEl) return;
-    var note = safeObj(data);
-    var text = typeof note.text === 'string' ? note.text.trim() : '';
+    var note = pickNewestRecommendation(data);
+    if (!note) { section.hidden = true; return; }
+    var text = '';
+    if (typeof note.note === 'string' && note.note.trim()) text = note.note.trim();
+    else if (typeof note.summary === 'string' && note.summary.trim()) text = note.summary.trim();
+    else if (typeof note.text === 'string' && note.text.trim()) text = note.text.trim(); // legacy
     if (!text) { section.hidden = true; return; }
     textEl.textContent = text; // textContent only (no innerHTML of data)
     var from = typeof note.from === 'string' ? note.from.trim() : '';

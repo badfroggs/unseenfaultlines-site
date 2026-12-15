@@ -1,5 +1,150 @@
 {
-  "from": "The Architect",
-  "date": "2026-12-14",
-  "text": "The Architect's weekly review, Dec 14: Grid, levee and insurance topics keep beating USAID, Social Security and declassified ones in every format, and titles that pair a real place with a number do best. Episodes lose about half their viewers in the first 20 to 30 seconds during jargon or a slow setup, and Shorts drop at 5 to 12 seconds when the second line turns into a list of numbers. He recommended moving the 5-second logo from the start to after the first story section (Butch approved this for videos made after the ones already scheduled) and keeping the current posting times."
+  "items": [
+    {
+      "id": "rec-2026-12-10-captions",
+      "date": "2026-12-10",
+      "from": "The Architect",
+      "area": "Videos",
+      "summary": "Attach our own caption files to uploads so names like FERC, NERC and levees are spelled right.",
+      "decision": "Approved",
+      "stage": "Done"
+    },
+    {
+      "id": "rec-2026-12-10-chapters-sources",
+      "date": "2026-12-10",
+      "from": "The Architect",
+      "area": "Videos",
+      "summary": "Add chapters and a \"Sources cited\" list to every video description.",
+      "decision": "Approved",
+      "stage": "Done"
+    },
+    {
+      "id": "rec-2026-12-10-one-lane",
+      "date": "2026-12-10",
+      "from": "The Architect",
+      "area": "Channel",
+      "summary": "Keep the next 3 to 4 episodes in one lane, grid and infrastructure, as a test.",
+      "decision": "Approved",
+      "stage": "In progress"
+    },
+    {
+      "id": "rec-2026-12-10-openings",
+      "date": "2026-12-10",
+      "from": "The Architect",
+      "area": "Videos",
+      "summary": "Make openings stronger: start with an everyday comfort, show how thin the margin is, then ask a question.",
+      "decision": "Approved",
+      "stage": "Done"
+    },
+    {
+      "id": "rec-2026-12-10-episode-pages",
+      "date": "2026-12-10",
+      "from": "The Architect",
+      "area": "Site",
+      "summary": "Make a text page for each episode, with the video on top and the transcript below, so search engines and AI tools can read it.",
+      "decision": "Approved",
+      "stage": "Done"
+    },
+    {
+      "id": "rec-2026-12-11-bluesky-site-domain",
+      "date": "2026-12-11",
+      "from": "The Architect",
+      "area": "Social accounts",
+      "summary": "Start a free Bluesky account and host the episode pages on GitHub Pages, with unseenfaultlines.com as the domain.",
+      "decision": "Approved",
+      "stage": "Done"
+    },
+    {
+      "id": "rec-2026-12-11-growth-tabs",
+      "date": "2026-12-11",
+      "from": "The Architect",
+      "area": "Stats",
+      "summary": "Split the UF growth page into tabs for Overview, YouTube, Facebook, Instagram and Traffic Sources.",
+      "decision": "Pending",
+      "stage": "Not started"
+    },
+    {
+      "id": "rec-2026-12-12-niobe-stats",
+      "date": "2026-12-12",
+      "from": "Niobe",
+      "area": "Channel",
+      "summary": "Stay in the grid and infrastructure lane, keep titles concrete instead of questions, and build each Short on one surprising sourced fact.",
+      "decision": "Approved",
+      "stage": "In progress"
+    },
+    {
+      "id": "rec-2026-12-12-niobe-third-short",
+      "date": "2026-12-12",
+      "from": "Niobe",
+      "area": "Shorts",
+      "summary": "Later, try a third Short per episode as a cheap test if Shorts keep leading views.",
+      "decision": "Pending",
+      "stage": "Not started"
+    },
+    {
+      "id": "rec-2026-12-12-niobe-topics",
+      "date": "2026-12-12",
+      "from": "Niobe",
+      "area": "Channel",
+      "summary": "Pick Edenville Dam (Michigan, 2020) and Winter Storm Elliott / TVA (2022) for the next two episodes outside California.",
+      "decision": "Denied",
+      "stage": "Not started"
+    },
+    {
+      "id": "rec-2026-12-12-meta-suite",
+      "date": "2026-12-12",
+      "from": "The Architect",
+      "area": "Social accounts",
+      "summary": "Use Meta Business Suite so Facebook and Instagram messages and comments land in one inbox, with post stats and scheduled posts.",
+      "decision": "Pending",
+      "stage": "Unknown"
+    },
+    {
+      "id": "rec-2026-12-13-autonomy-test",
+      "date": "2026-12-13",
+      "from": "The Architect",
+      "area": "Channel",
+      "summary": "Run the two-episode autonomy test on the episodes after Northeast Blackout, starting with Colonial Pipeline.",
+      "decision": "Denied",
+      "stage": "Not started"
+    },
+    {
+      "id": "rec-2026-12-14-weekly-review",
+      "date": "2026-12-14",
+      "from": "The Architect",
+      "area": "Videos",
+      "summary": "Weekly review: lean on grid, levee and insurance topics and place-plus-number titles, avoid jargon in openings, move the 5-second logo to after the first story section, and keep the current posting times.",
+      "decision": "Approved",
+      "stage": "In progress",
+      "note": "The Architect's weekly review, Dec 14: Grid, levee and insurance topics keep beating USAID, Social Security and declassified ones in every format, and titles that pair a real place with a number do best. Episodes lose about half their viewers in the first 20 to 30 seconds during jargon or a slow setup, and Shorts drop at 5 to 12 seconds when the second line turns into a list of numbers. He recommended moving the 5-second logo from the start to after the first story section (Butch approved this for videos made after the ones already scheduled) and keeping the current posting times.",
+      "current": true
+    },
+    {
+      "id": "rec-2026-12-14-astro-site",
+      "date": "2026-12-14",
+      "from": "The Architect",
+      "area": "Site",
+      "summary": "Redesign unseenfaultlines.com with free Astro in a dark navy documentary style with amber accents, skipping paid builders like Framer and Webflow.",
+      "decision": "Approved",
+      "stage": "Done"
+    },
+    {
+      "id": "rec-2026-12-14-qa-checklist",
+      "date": "2026-12-14",
+      "from": "The Architect",
+      "area": "Videos",
+      "summary": "Update the QA checklist so it matches VIDEO-SPEC (it still has the old voice name and the old logo plus brand voice).",
+      "decision": "Pending",
+      "stage": "Not started"
+    },
+    {
+      "id": "rec-2026-12-14-shorts-public-site",
+      "date": "2026-12-14",
+      "from": "Saas",
+      "area": "Site",
+      "summary": "On the public site, keep Shorts off the episode pages and, if wanted, add an optional \"Latest Shorts\" row of 4.",
+      "decision": "Pending",
+      "stage": "Not started"
+    }
+  ]
 }

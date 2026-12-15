@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Unseen Faultlines Admin - Recommendations</title>
+  <meta name="description" content="Private recommendations dashboard for Unseen Faultlines.">
+  <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="brand-block">
+        <p class="eyebrow">Private - Unseen Faultlines admin</p>
+        <h1 class="wordmark">UNSEEN FAULTLINES</h1>
+        <p class="subhead">Admin - recommendations</p>
+      </div>
+      <div class="header-meta">
+        <div class="header-actions">
+          <a class="header-nav-link is-active" href="recommendations.html" aria-current="page">Recommendations</a>
+          <nav class="site-switch" aria-label="Site">
+            <span class="site-switch-seg is-active" aria-current="true">Admin</span>
+            <a class="site-switch-seg" href="https://unseenfaultlines.com/?admin=1">Public site</a>
+          </nav>
+          <a class="logout-btn" href="/cdn-cgi/access/logout">Log out</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section" aria-labelledby="recommendations-heading">
+        <p class="rec-back-link"><a href="index.html">&larr; Back to dashboard</a></p>
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">AI team</p>
+            <h2 id="recommendations-heading">Recommendations</h2>
+          </div>
+          <p class="rec-intro">Review what the AI team recommended, what was decided, and where each item stands.</p>
+        </div>
+
+        <div class="rec-toolbar" aria-label="Recommendation filters">
+          <div class="rec-filter-group">
+            <span class="rec-filter-label" id="filter-decision-label">Decision</span>
+            <div class="rec-filters" id="decisionFilters" role="group" aria-labelledby="filter-decision-label">
+              <button type="button" class="rec-filter-btn active" data-filter-group="decision" data-filter-value="all" aria-pressed="true">All</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="decision" data-filter-value="approved" aria-pressed="false">Approved</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="decision" data-filter-value="denied" aria-pressed="false">Denied</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="decision" data-filter-value="pending" aria-pressed="false">Pending</button>
+            </div>
+          </div>
+          <div class="rec-filter-group">
+            <span class="rec-filter-label" id="filter-stage-label">Stage</span>
+            <div class="rec-filters" id="stageFilters" role="group" aria-labelledby="filter-stage-label">
+              <button type="button" class="rec-filter-btn active" data-filter-group="stage" data-filter-value="all" aria-pressed="true">All</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="stage" data-filter-value="not-started" aria-pressed="false">Not started</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="stage" data-filter-value="in-progress" aria-pressed="false">In progress</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="stage" data-filter-value="done" aria-pressed="false">Done</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="stage" data-filter-value="unknown" aria-pressed="false">Unknown</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="rec-meta-row">
+          <p id="recCount" class="rec-count" aria-live="polite">Loading recommendations...</p>
+        </div>
+
+        <div id="recList" class="rec-list" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Only real recommendations from the AI team are listed. Decisions come from Butch's own replies.</p>
+    </footer>
+  </div>
+
+  <script src="recommendations.js"></script>
+</body>
+</html>
