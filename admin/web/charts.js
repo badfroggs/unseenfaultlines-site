@@ -44,37 +44,64 @@
     var days = data.days || [];
     var buckets = [];
     var bucketMap = Object.create(null);
+    var firstDate = null;
+    var lastDate = null;
 
+    // Find the data extent inside the selected range without treating missing
+    // calendar days as zero (or carrying level values forward).
     for (var i = 0; i < days.length; i++) {
       var day = days[i];
-      if (period !== "all" && range) {
+      if (!day || !parseISODate(day.date)) continue;
+      if (range) {
         if (range.start && day.date < range.start) continue;
         if (range.end && day.date > range.end) continue;
       }
-      var pk = periodKey(day.date, bucket);
-      if (!pk) continue;
-      var b = bucketMap[pk.key];
-      if (!b) {
-        b = { key: pk.key, label: pk.label, sort: pk.sort, sites: {} };
+      if (firstDate === null || day.date < firstDate) firstDate = day.date;
+      if (lastDate === null || day.date > lastDate) lastDate = day.date;
+    }
+
+    // Explicit range bounds retain leading/trailing gaps. All time starts at
+    // the first real data date and ends at the selected range's end when known.
+    var axisStart = range && range.start && parseISODate(range.start) ? range.start : firstDate;
+    var axisEnd = range && range.end && parseISODate(range.end) ? range.end : lastDate;
+    var cursor = parseISODate(axisStart);
+    var axisEndDate = parseISODate(axisEnd);
+    while (cursor && axisEndDate && cursor <= axisEndDate) {
+      var dateStr = cursor.toISOString().slice(0, 10);
+      var pk = periodKey(dateStr, bucket);
+      if (pk) {
+        var b = { key: pk.key, label: pk.label, sort: pk.sort, sites: {} };
         for (var s = 0; s < sites.length; s++) {
           b.sites[sites[s].key] = { sum: 0, hasAny: false, last: null, lastDate: null };
         }
         bucketMap[pk.key] = b;
         buckets.push(b);
       }
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+
+    for (var i2 = 0; i2 < days.length; i2++) {
+      var day2 = days[i2];
+      if (!day2 || !parseISODate(day2.date)) continue;
+      if (range) {
+        if (range.start && day2.date < range.start) continue;
+        if (range.end && day2.date > range.end) continue;
+      }
+      var pk2 = periodKey(day2.date, bucket);
+      var b2 = pk2 ? bucketMap[pk2.key] : null;
+      if (!b2) continue;
       for (var s2 = 0; s2 < sites.length; s2++) {
         var sk = sites[s2].key;
-        var sv = day[sk];
+        var sv = day2[sk];
         var val = (sv && Object.prototype.hasOwnProperty.call(sv, metricKey)) ? sv[metricKey] : null;
         if (val === null || val === undefined || typeof val === "boolean") continue;
         var num = Number(val);
         if (!isFinite(num)) continue;
-        var cell = b.sites[sk];
+        var cell = b2.sites[sk];
         cell.hasAny = true;
         cell.sum += num;
-        // last by date within bucket (days are sorted asc but be safe)
-        if (cell.lastDate === null || day.date >= cell.lastDate) {
-          cell.lastDate = day.date;
+        if (cell.lastDate === null || day2.date >= cell.lastDate) {
+          cell.lastDate = day2.date;
           cell.last = num;
         }
       }
@@ -132,7 +159,7 @@
       },
       scales: {
         x: {
-          ticks: { color: tickColor, maxRotation: 0, autoSkip: true, maxTicksLimit: 6, font: { size: 11 } },
+          ticks: { color: tickColor, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { size: 11 } },
           grid: { color: gridColor }
         },
         y: {
@@ -258,7 +285,7 @@
   function renderCharts() {
     var data = state.data;
     if (!data) return;
-    var bucket = (state.period === "year" || state.period === "all") ? "monthly" : "daily";
+    var bucket = "daily";
     destroyCharts();
     resetChartDisplays();
 

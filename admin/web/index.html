@@ -120,7 +120,7 @@
           <div>
             <p class="section-kicker">Deep dive</p>
             <h2 id="charts-heading">Charts</h2>
-            <p class="section-note">Views, subscribers, and likes by platform, limited to the selected period. Day, Week, and Month show daily points; Year and All time show monthly points. Gaps mean no data.</p>
+            <p class="section-note">Views, subscribers, and likes by platform, limited to the selected period. Every period shows daily points. Gaps mean no data.</p>
           </div>
         </div>
         <div id="chartsStatus" class="charts-status" role="status" aria-live="polite"></div>
@@ -181,6 +181,7 @@
           <div>
             <p class="section-kicker">YouTube</p>
             <h2 id="episodes-heading">Episodes and Shorts</h2>
+            <p class="section-note">Shorts loop, so this can exceed 100%.</p>
           </div>
           <div class="filters" aria-label="Filter videos">
             <button type="button" class="filter-btn active" data-filter="all">All</button>
@@ -197,7 +198,7 @@
                   <th data-sort="type" class="sortable">Type <span class="sort-indicator"></span></th>
                   <th data-sort="published" class="sortable sorted desc">Published <span class="sort-indicator">▼</span></th>
                   <th data-sort="views" class="sortable num">Views <span class="sort-indicator"></span></th>
-                  <th data-sort="viewsChange1d" class="sortable num">+1d <span class="sort-indicator"></span></th>
+                  <th data-sort="viewsChange1d" class="sortable num" title="Change since the previous snapshot">Change since previous snapshot <span class="sort-indicator"></span></th>
                   <th data-sort="likes" class="sortable num">Likes <span class="sort-indicator"></span></th>
                   <th data-sort="comments" class="sortable num">Comments <span class="sort-indicator"></span></th>
                   <th data-sort="avgViewPct" class="sortable num">Avg % viewed <span class="sort-indicator"></span></th>

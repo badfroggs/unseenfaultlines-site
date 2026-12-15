@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Refresh admin/data/period-range-totals.json: Instagram views/likes for Day, Week and Month.
+"""Refresh admin/data/period-range-totals.json: Instagram views/likes by date range.
 
-Uses Instagram insights total_value over each date range (Pacific days), the same windows the
-dashboard periods use (Day = today, Week = last 7 days incl. today, Month = 1st to today,
-America/Denver). Uses the existing Page token and IG account id. Never prints tokens.
-On any failure the previous file is kept unchanged.
+Uses Instagram insights total_value over UTC-day ranges for Day, Week, Month, and
+All time (Nov 20 through today). Dashboard period dates are selected in America/Denver,
+then requested using midnight-UTC boundaries. Uses the existing Page token and IG
+account id. Never prints tokens. On any failure the previous file is kept unchanged.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 DENVER = ZoneInfo("America/Denver")
-PT = ZoneInfo("America/Los_Angeles")
+IG_START = dt.date(2026, 11, 20)
 OUT = Path(__file__).resolve().parent.parent / "data" / "period-range-totals.json"
 
 
@@ -37,7 +37,7 @@ def main() -> int:
         return 0
 
     def ts(d: dt.date) -> str:
-        return str(int(dt.datetime(d.year, d.month, d.day, tzinfo=PT).timestamp()))
+        return str(int(dt.datetime(d.year, d.month, d.day, tzinfo=dt.timezone.utc).timestamp()))
 
     def total(metric: str, start: dt.date, end_excl: dt.date):
         q = urllib.parse.urlencode({
@@ -57,8 +57,9 @@ def main() -> int:
     tomorrow = today + dt.timedelta(days=1)
     windows = {
         "day": today,
-        "week": today - dt.timedelta(days=6),
-        "month": today.replace(day=1),
+        "week": max(today - dt.timedelta(days=6), IG_START),
+        "month": max(today.replace(day=1), IG_START),
+        "all": IG_START,
     }
     out = {"instagram": {}}
     try:
@@ -75,8 +76,8 @@ def main() -> int:
     except Exception as e:
         print(f"IG range totals failed ({e.__class__.__name__}); kept previous file.", file=sys.stderr)
         return 0
-    out["fetchedAt"] = dt.datetime.now(DENVER).isoformat(timespec="minutes")
-    out["source"] = "Instagram insights total_value for the date range (Pacific days)"
+    out["fetchedAt"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    out["source"] = "Instagram insights total_value for the date range (UTC days)"
     OUT.parent.mkdir(parents=True, exist_ok=True)
     tmp = OUT.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")

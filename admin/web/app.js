@@ -215,7 +215,7 @@
       var p = safeObj(platforms[key]), name = p.name || PLATFORM_LABELS[key] || key;
       var handle = p.handle || '', url = p.url || '', status = p.status || 'unavailable';
       var note = p.note || '', metrics = safeArr(p.metrics), isConnect = status === 'connect-later';
-      if (state.period !== 'all') note = selectedRange(data).label + ': dated period values only; missing metrics have no data for this period.';
+      if (state.period !== 'all') note = selectedRange(data).label + ': values for this period; metrics without dated data show No data.';
       html += '<article class="platform-card' + (isConnect ? ' connect-later' : '') + '"><div class="card-top"><div class="card-title">';
       html += '<h3 class="platform-name">' + esc(name) + '</h3>';
       if (handle) html += '<p class="platform-handle">' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(handle) + '</a>' : esc(handle)) + '</p>';
@@ -229,17 +229,25 @@
             (hasValue ? esc(fmtNum(value)) : NO_PERIOD_DATA) + '</span></div>';
         });
       } else if (!metrics.length) {
-        html += '<div class="metric"><span class="metric-label">Metrics</span><span class="metric-value is-null">—</span><div class="metric-deltas"><span class="delta-note">not available</span></div></div>';
+        html += '<div class="metric"><span class="metric-label">Metrics</span><span class="metric-value is-null">No data</span><div class="metric-deltas"><span class="delta-note">No data</span></div></div>';
       } else {
         metrics.forEach(function (m) {
           if (!m) return;
           var val = m.value, nc = isNum(val) ? '' : ' is-null';
           html += '<div class="metric"><span class="metric-label">' + esc(m.label || m.key || 'Metric') + '</span>';
-          var noDataText = (key === 'tiktok' || key === 'rumble') ? 'No data' : '—';
+          var noDataText = 'No data';
           html += '<span class="metric-value' + nc + '" title="' + esc(isNum(val) ? fmtNumFull(val) : noDataText) + '">' + (isNum(val) ? esc(fmtNum(val)) : noDataText) + '</span>';
-          html += '<div class="metric-deltas">' + deltaHtml(m.change7,'7d') + deltaHtml(m.change30,'30d');
-          if (!isNum(val) && key !== 'tiktok' && key !== 'rumble') html += '<span class="delta-note">not available</span>';
-          else if (m.changeNote && (isNum(m.change7) || isNum(m.change30))) html += '<span class="delta-note" title="' + esc(m.changeNote) + '">' + esc(m.changeNote) + '</span>';
+          var change7Note = typeof m.change7Note === 'string' ? m.change7Note : null;
+          var change30Note = typeof m.change30Note === 'string' ? m.change30Note : null;
+          // Older stats have one shared changeNote. Prefer it for the 30-day
+          // delta, whose "30d" suffix must not misstate a shorter baseline.
+          if (!change7Note && !change30Note && m.changeNote) {
+            if (isNum(m.change30)) change30Note = String(m.changeNote);
+            else if (isNum(m.change7)) change7Note = String(m.changeNote);
+          }
+          html += '<div class="metric-deltas">' + deltaHtml(m.change7,change7Note || '7d') + deltaHtml(m.change30,change30Note || '30d');
+          if (!isNum(val)) html += '<span class="delta-note">No data</span>';
+          else if (m.changeNote && !change7Note && !change30Note && (isNum(m.change7) || isNum(m.change30))) html += '<span class="delta-note" title="' + esc(m.changeNote) + '">' + esc(m.changeNote) + '</span>';
           html += '</div></div>';
         });
       }
@@ -266,15 +274,48 @@
     return ticks.length ? ticks : [min, max];
   }
 
+  function dailyChartDates(series, range) {
+    var first = null, last = null;
+    series.forEach(function (s) {
+      safeArr(s.points).forEach(function (p) {
+        if (!p || !isNum(p.value)) return;
+        var day = denverDay(p.date);
+        if (!day) return;
+        if (first === null || day < first) first = day;
+        if (last === null || day > last) last = day;
+      });
+    });
+    var rangeStart = range && range.start ? denverDay(range.start) : null;
+    var rangeEnd = range && range.end ? denverDay(range.end) : null;
+    var start = rangeStart || first, end = rangeEnd || last;
+    var cursor = parseDate(start), endDate = parseDate(end), dates = [];
+    while (cursor && endDate && cursor <= endDate) {
+      dates.push(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return dates;
+  }
+
   function renderLineChart(containerId, series, opts) {
     var el = $(containerId); if (!el) return;
     opts = opts || {};
-    var all = []; series.forEach(function (s) { safeArr(s.points).forEach(function (p) { if (p && isNum(p.value)) all.push(p); }); });
+    var plotSeries = series.map(function (s) {
+      var points = [];
+      safeArr(s.points).forEach(function (p) {
+        var day = p ? denverDay(p.date) : null;
+        if (p && day && isNum(p.value)) points.push({date:day, value:p.value});
+      });
+      return {name:s.name, color:s.color, points:points};
+    });
+    var dates = dailyChartDates(plotSeries, opts.range);
+    var idxMap={}; dates.forEach(function(d,i){ idxMap[d]=i; });
+    var all = [];
+    plotSeries.forEach(function (s) {
+      s.points = s.points.filter(function (p) { return Object.prototype.hasOwnProperty.call(idxMap, p.date); });
+      s.points.forEach(function (p) { all.push(p); });
+    });
     if (!all.length) { el.innerHTML = '<div class="chart-empty">' + NO_PERIOD_DATA + '</div>'; return; }
     var W=640,H=280,m={t:18,r:20,b:36,l:58}, iw=W-m.l-m.r, ih=H-m.t-m.b;
-    var dates=[], seen={}; all.forEach(function(p){ if(!seen[p.date]){ seen[p.date]=true; dates.push(p.date);} });
-    dates.sort(function(a,b){ return dateTs(a)-dateTs(b); });
-    var idxMap={}; dates.forEach(function(d,i){ idxMap[d]=i; });
     var yMax=0; all.forEach(function(p){ if(p.value>yMax) yMax=p.value; }); if (yMax<=0) yMax=1; yMax*=1.15;
     var yTicks = niceTicks(0, yMax, 4); yMax = yTicks[yTicks.length-1] || yMax;
     function xFor(date){ if(dates.length===1) return m.l+iw/2; var i=idxMap[date]; if(i===undefined) i=0; return m.l + (i/(dates.length-1))*iw; }
@@ -287,9 +328,27 @@
     for (var i=0;i<dates.length;i++){ if(i%step!==0 && i!==dates.length-1) continue; if(i!==dates.length-1 && (dates.length-1-i)<step && i%step!==0) continue;
       var x=xFor(dates[i]); svg += '<text x="'+x.toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" fill="#8FA3BF" font-family="Barlow, sans-serif">'+esc(fmtDateShort(dates[i]))+'</text>'; }
     if (dates.length===1) svg += '<text x="'+(m.l+iw/2).toFixed(1)+'" y="'+(m.t+14)+'" text-anchor="middle" font-size="12" fill="#8FA3BF" font-family="Barlow, sans-serif">More history builds up daily</text>';
-    series.forEach(function(s){ var pts=safeArr(s.points).slice().sort(function(a,b){return dateTs(a.date)-dateTs(b.date);}); if(!pts.length) return;
-      if(pts.length>=2){ var d=''; pts.forEach(function(p,idx){ d += (idx===0?'M':'L')+xFor(p.date).toFixed(1)+' '+yFor(p.value).toFixed(1)+' '; }); svg += '<path d="'+d.trim()+'" fill="none" stroke="'+esc(s.color)+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'; }
-      pts.forEach(function(p){ var x=xFor(p.date), y=yFor(p.value); svg += '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="'+esc(s.color)+'" stroke="#0A1628" stroke-width="1.5"><title>'+esc(s.name)+': '+esc(fmtNumFull(p.value))+' ('+esc(fmtDate(p.date))+')</title></circle>'; });
+    plotSeries.forEach(function(s){
+      if(!s.points.length) return;
+      var byDate={};
+      s.points.forEach(function(p){ byDate[p.date]=p; });
+      var segments=[], segment=[];
+      dates.forEach(function(day){
+        if(Object.prototype.hasOwnProperty.call(byDate, day)) {
+          segment.push(byDate[day]);
+        } else if(segment.length) {
+          // A missing calendar day is a null gap: finish this segment rather
+          // than connecting real points through a day with no value.
+          segments.push(segment); segment=[];
+        }
+      });
+      if(segment.length) segments.push(segment);
+      segments.forEach(function(pts){
+        if(pts.length<2) return;
+        var d=''; pts.forEach(function(p,idx){ d += (idx===0?'M':'L')+xFor(p.date).toFixed(1)+' '+yFor(p.value).toFixed(1)+' '; });
+        svg += '<path d="'+d.trim()+'" fill="none" stroke="'+esc(s.color)+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+      });
+      s.points.forEach(function(p){ var x=xFor(p.date), y=yFor(p.value); svg += '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="'+esc(s.color)+'" stroke="#0A1628" stroke-width="1.5"><title>'+esc(s.name)+': '+esc(fmtNumFull(p.value))+' ('+esc(fmtDate(p.date))+')</title></circle>'; });
     });
     svg += '<line x1="'+m.l+'" y1="'+m.t+'" x2="'+m.l+'" y2="'+(m.t+ih)+'" stroke="#2a4266" stroke-width="1"/>';
     svg += '<line x1="'+m.l+'" y1="'+(m.t+ih)+'" x2="'+(W-m.r)+'" y2="'+(m.t+ih)+'" stroke="#2a4266" stroke-width="1"/></svg>';
@@ -297,27 +356,41 @@
   }
   function renderLegend(containerId, series) {
     var el=$(containerId); if(!el) return; if(!series||!series.length){ el.innerHTML=''; return; }
-    var html=''; series.forEach(function(s){ html += '<span class="legend-item"><span class="legend-swatch" style="background:'+esc(s.color)+'"></span>'+esc(s.name)+'</span>'; }); el.innerHTML=html;
+    var html=''; series.forEach(function(s){ html += '<span class="legend-item"><span class="legend-swatch" style="background:'+esc(s.color)+'"></span>'+esc(s.legendName||s.name)+'</span>'; }); el.innerHTML=html;
   }
   function renderCharts(data) {
     var history = safeArr(data.history).filter(function (h) { return h && inSelectedPeriod(h.date, data); }).slice().sort(function(a,b){ return dateTs(a.date)-dateTs(b.date); });
+    var range = selectedRange(data);
     var ytPoints=[]; history.forEach(function(h){ var yt=safeObj(h.youtube); if(isNum(yt.views)) ytPoints.push({date:h.date, value:yt.views}); });
-    renderLineChart('chartYtViews', [{name:'Views', color:'#E89B2D', points:ytPoints}], {valueLabel:'views'});
+    renderLineChart('chartYtViews', [{name:'Views', color:'#E89B2D', points:ytPoints}], {valueLabel:'views', range:range});
     var fSeries=[];
-    PLATFORM_ORDER.forEach(function(key){
+    ['youtube', 'facebook', 'instagram', 'x', 'bluesky', 'tiktok', 'rumble'].forEach(function(key){
       var pts=[]; history.forEach(function(h){ var obj=safeObj(h[key]); var v=isNum(obj.subscribers)?obj.subscribers:obj.followers; if(isNum(v)) pts.push({date:h.date,value:v}); });
-      if(pts.length) fSeries.push({name:PLATFORM_LABELS[key]||key, color:PLATFORM_COLORS[key]||'#8FA3BF', points:pts});
+      var name=PLATFORM_LABELS[key]||key;
+      fSeries.push({name:name, legendName:name+(pts.length?'':' (no data)'), color:PLATFORM_COLORS[key]||'#8FA3BF', points:pts});
     });
-    renderLineChart('chartFollowers', fSeries, {valueLabel:'followers'});
+    renderLineChart('chartFollowers', fSeries, {valueLabel:'followers', range:range});
     renderLegend('followersLegend', fSeries);
   }
 
-  function cellNum(v){ return isNum(v) ? esc(v.toLocaleString('en-US')) : '<span class="muted">—</span>'; }
-  function cellDelta(v){ if(!isNum(v)) return '<span class="muted">—</span>'; var cls=v>0?'pos':(v<0?'neg':'zero'); return '<span class="delta '+cls+'">'+esc(fmtDelta(v))+'</span>'; }
-  function cellPct(v){ return isNum(v) ? esc(v.toFixed(1).replace(/\.0$/,''))+'%' : '<span class="muted">—</span>'; }
-  function cellHours(v){ return isNum(v) ? esc(v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:1})) : '<span class="muted">—</span>'; }
+  function cellNum(v){ return isNum(v) ? esc(v.toLocaleString('en-US')) : '<span class="muted">No data</span>'; }
+  function cellDelta(v){ if(!isNum(v)) return '<span class="muted">No data</span>'; var cls=v>0?'pos':(v<0?'neg':'zero'); return '<span class="delta '+cls+'">'+esc(fmtDelta(v))+'</span>'; }
+  function cellPct(v){ return isNum(v) ? esc(v.toFixed(1).replace(/\.0$/,''))+'%' : '<span class="muted">No data</span>'; }
+  function cellHours(v){ return isNum(v) ? esc(v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:1})) : '<span class="muted">No data</span>'; }
+
+  function updateEpisodeChangeHeader(data) {
+    var th = document.querySelector('#episodesTable th[data-sort="viewsChange1d"]');
+    if (!th) return;
+    var prev = safeObj(safeObj(data && data.platforms).youtube).episodesPrevSnapshot;
+    var label = prev ? 'Change since previous snapshot (' + prev + ')' : 'Change since previous snapshot';
+    var ind = th.querySelector('.sort-indicator');
+    th.textContent = label + ' ';
+    if (ind) th.appendChild(ind);
+    th.setAttribute('title', label);
+  }
 
   function renderEpisodes() {
+    updateEpisodeChangeHeader(state.data || {});
     var data = state.data || {};
     var filtered = safeArr(data.episodes).filter(function(ep){ return ep && inSelectedPeriod(ep.published, data) && (state.episodeFilter==='all' || ep.type===state.episodeFilter); });
     var key=state.sortKey, dir=state.sortDir==='asc'?1:-1;
@@ -335,8 +408,8 @@
       var title=ep.title||'Untitled', url=ep.url||'';
       var titleHtml = url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a>' : esc(title);
       html += '<tr><td>'+titleHtml+'</td>';
-      html += '<td>'+(ep.type?'<span class="type-badge">'+esc(ep.type)+'</span>':'<span class="muted">—</span>')+'</td>';
-      html += '<td class="num">'+esc(fmtDate(ep.published))+'</td>';
+      html += '<td>'+(ep.type?'<span class="type-badge">'+esc(ep.type)+'</span>':'<span class="muted">No data</span>')+'</td>';
+      html += '<td class="num">'+(ep.published?esc(fmtDate(ep.published)):'<span class="muted">No data</span>')+'</td>';
       html += '<td class="num">'+cellNum(ep.views)+'</td><td class="num">'+cellDelta(ep.viewsChange1d)+'</td>';
       html += '<td class="num">'+cellNum(ep.likes)+'</td><td class="num">'+cellNum(ep.comments)+'</td>';
       html += '<td class="num">'+cellPct(ep.avgViewPct)+'</td><td class="num">'+cellHours(ep.watchHours)+'</td></tr>';

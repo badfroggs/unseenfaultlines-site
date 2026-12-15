@@ -33,7 +33,7 @@ METRICS = {
 }
 YT_CHANNEL_START = "2012-05-17"
 DATA_START = "2026-11-20"  # first Unseen Faultlines YouTube upload; admin data never starts earlier
-IG_VIEWS_START = "2026-12-11"
+IG_VIEWS_START = "2026-11-20"
 BSKY_ACTOR = "unseenfaultlines.com"
 BSKY_PUBLIC = "https://public.api.bsky.app/xrpc"
 FB_PAGE_ID = "1472921539235790"
@@ -397,8 +397,15 @@ def _load_fb_page_token() -> str | None:
     return None
 
 
+def utc_day_bounds(date: dt.date) -> tuple[int, int]:
+    # Instagram insights count UTC days, unlike Facebook's Pacific-day insights.
+    start = dt.datetime(date.year, date.month, date.day, 0, 0, 0, tzinfo=dt.timezone.utc)
+    end = start + dt.timedelta(days=1)
+    return int(start.timestamp()), int(end.timestamp())
+
+
 def fetch_ig_day_metric(ig_user_id: str, token: str, metric: str, day: dt.date) -> int | None:
-    since, until = pt_day_bounds(day)
+    since, until = utc_day_bounds(day)
     base = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(ig_user_id)}/insights"
     params = {
         "metric": metric,
@@ -782,7 +789,7 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
     # Instagram views
     ig_dates = [d for d, day in (store.get("days") or {}).items() if "views" in (day.get("instagram") or {})]
     if ig_dates:
-        notes["views"].append(f"Instagram: daily views from Graph API insights, stored from {IG_VIEWS_START} onward (America/Los_Angeles day).")
+        notes["views"].append(f"Instagram: daily views from Graph API insights, stored from Nov 20, 2026 ({IG_VIEWS_START}) onward (UTC days).")
     else:
         notes["views"].append("Instagram: daily views not available yet (needs Graph API insights).")
     fb_view_dates = sorted(d for d, day in (store.get("days") or {}).items() if "views" in (day.get("facebook") or {}))
@@ -829,7 +836,7 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
         notes["likes"].append("YouTube: daily likes not available.")
     ig_like_dates = [d for d, day in (store.get("days") or {}).items() if "likes" in (day.get("instagram") or {})]
     if ig_like_dates:
-        notes["likes"].append(f"Instagram: daily likes from Graph API insights, stored from {IG_VIEWS_START} onward.")
+        notes["likes"].append(f"Instagram: daily likes from Graph API insights, stored from Nov 20, 2026 ({IG_VIEWS_START}) onward (UTC days).")
     else:
         notes["likes"].append("Instagram: daily likes not available yet (needs Graph API insights).")
     fb_like_dates = sorted(d for d, day in (store.get("days") or {}).items() if "likes" in (day.get("facebook") or {}))
@@ -839,7 +846,7 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
         notes["likes"].append("Facebook: daily reactions on Page posts from Graph API Page insights (page_actions_post_reactions_total); not available yet in this run.")
     b_like_dates = [d for d, day in (store.get("days") or {}).items() if "likes" in (day.get("bluesky") or {})]
     if b_like_dates:
-        notes["likes"].append("Bluesky: daily likes estimated as the change in total likes on our posts between consecutive snapshots (starts once two snapshots exist).")
+        notes["likes"].append("Bluesky: daily likes are the change in total likes on our posts between consecutive snapshots (starts once two snapshots exist).")
     else:
         notes["likes"].append("Bluesky: daily likes will appear after two daily snapshots (no history API).")
 

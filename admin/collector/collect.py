@@ -517,13 +517,15 @@ def metric(key, label, value, snapshots, key_path):
         "value": value,
         "change7": c7,
         "change30": c30,
+        "change7Note": n7,
+        "change30Note": n30,
         "changeNote": note,
     }
 
 
 YT_TRAFFIC_LABELS = {
     "YT_SEARCH": "YouTube search",
-    "SUBSCRIBER": "Subscriber feeds",
+    "SUBSCRIBER": "Subscriptions feed",
     "SHORTS": "Shorts feed",
     "EXT_URL": "External sites",
     "NO_LINK_OTHER": "Direct or unknown",
@@ -554,7 +556,40 @@ def fmt_range_label(since: str | None, until: str | None) -> str | None:
     return f"{s_label} - {u_label}"
 
 
-def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None):
+def clamp_to_data_start(value):
+    """Clamp an ISO date used in a label to the dashboard's first real day."""
+    if not value:
+        return value
+    try:
+        return max(parse_date(str(value)), parse_date(DATA_START)).isoformat()
+    except Exception:
+        return value
+
+
+def starts_before_data(value) -> bool:
+    if not value:
+        return False
+    try:
+        return parse_date(str(value)) < parse_date(DATA_START)
+    except Exception:
+        return False
+
+
+def insight_range_dates(value):
+    """Read explicit insight range dates without assuming an unrecorded range."""
+    if not isinstance(value, dict):
+        return None, None
+    start = value.get("startDay") or value.get("start") or value.get("since")
+    end = value.get("endDay") or value.get("end") or value.get("until")
+    try:
+        start = parse_date(str(start)).isoformat() if start else None
+        end = parse_date(str(end)).isoformat() if end else None
+    except Exception:
+        return None, None
+    return start, end
+
+
+def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None, yt_shares=None):
     if not yt_page:
         return {
             "name": "YouTube",
@@ -583,6 +618,14 @@ def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None):
     ]
     if isinstance(watch_hours, (int, float)):
         metrics.append(metric("watchHours", "Watch hours", round(watch_hours, 2), history_snapshots, ("youtube", "watchHours")))
+    metrics.append({
+        "key": "shares",
+        "label": "Shares (since Nov 20)",
+        "value": _num((yt_shares or {}).get("shares")) if isinstance(yt_shares, dict) else None,
+        "change7": None,
+        "change30": None,
+        "changeNote": None,
+    })
 
     # traffic sources
     traffic_sources = []
@@ -603,6 +646,15 @@ def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None):
         yt_t = (social_latest.get("youtubeTraffic") or {})
         since = since or yt_t.get("since")
         until = until or yt_t.get("until")
+    since = clamp_to_data_start(since)
+    # Traffic sources come from YouTube Analytics, which lags: end the label at the last complete day.
+    last_complete = analytics.get("lastDataDay") if isinstance(analytics, dict) else None
+    if until and last_complete:
+        try:
+            if parse_date(str(until)) > parse_date(str(last_complete)):
+                until = str(last_complete)[:10]
+        except Exception:
+            pass
     traffic_range = fmt_range_label(since, until)
 
     note_parts = []
@@ -627,6 +679,19 @@ def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None):
 
     # episodes list
     ep_list = []
+    # "Change since previous snapshot": find the snapshot dPrev compares against
+    # (the latest real snapshot taken before the current one) and label it with its time.
+    prev_snapshot_label = None
+    try:
+        snaps = [x for x in ((yt_history or {}).get("snapshots") or []) if isinstance(x, dict) and x.get("taken_at")]
+        snaps.sort(key=lambda x: _parse_iso(x["taken_at"]) or datetime.min.replace(tzinfo=timezone.utc))
+        cur_taken = _parse_iso(yt_page.get("updated"))
+        earlier = [x for x in snaps if cur_taken is None or (_parse_iso(x["taken_at"]) and _parse_iso(x["taken_at"]) < cur_taken)]
+        if earlier:
+            t = _parse_iso(earlier[-1]["taken_at"]).astimezone(ZoneInfo("America/Denver"))
+            prev_snapshot_label = f"{t.strftime('%b')} {t.day}, {t.strftime('%I').lstrip('0')}:{t.strftime('%M %p')} MT"
+    except Exception:
+        prev_snapshot_label = None
     for v in (yt_page.get("videos") or []):
         vid = v.get("id")
         ep_list.append({
@@ -671,6 +736,7 @@ def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None):
                 entry["youtube"]["views"] = views_v
             if entry["youtube"]:
                 yt_hist_entries.append(entry)
+    platform["episodesPrevSnapshot"] = prev_snapshot_label
     return platform, ep_list, upcoming, yt_hist_entries
 def build_facebook(social_latest, history_snapshots, chart_history=None, offline=False, fb_live=None):
     fb = (social_latest or {}).get("facebook") or {}
@@ -689,7 +755,7 @@ def build_facebook(social_latest, history_snapshots, chart_history=None, offline
     post_count = len(posts)
     metrics = [
         metric("followers", "Followers", followers, history_snapshots, ("facebook", "followers")),
-        metric("posts", "Posts (recent)", post_count, history_snapshots, ("facebook", "posts")),
+        metric("posts", "Posts", post_count, history_snapshots, ("facebook", "posts")),
     ]
 
     # FB views: live daily Page insights fetched in this run; fall back to stored chart history.
@@ -715,8 +781,14 @@ def build_facebook(social_latest, history_snapshots, chart_history=None, offline
             "change7": None, "change30": None, "changeNote": None,
         })
     if views_28 is not None:
+        views_28_label = "Facebook views, 28 days"
+        if w28_start and last_fb_day:
+            if starts_before_data(w28_start):
+                views_28_label = f"Facebook views since Nov 20 ({fmt_date_label(DATA_START)}-{fmt_date_label(last_fb_day)})"
+            else:
+                views_28_label = f"Facebook views, 28 days ({fmt_date_label(w28_start)}-{fmt_date_label(last_fb_day)})"
         metrics.append({
-            "key": "views28", "label": f"Facebook views, 28 days ({fmt_date_label(w28_start)}-{fmt_date_label(last_fb_day)})" if w28_start and last_fb_day else "Facebook views, 28 days", "value": views_28,
+            "key": "views28", "label": views_28_label, "value": views_28,
             "change7": None, "change30": None, "changeNote": None,
         })
 
@@ -755,10 +827,21 @@ def build_facebook(social_latest, history_snapshots, chart_history=None, offline
     if isinstance(breakdown, dict) and isinstance(breakdown.get("parts"), list) and breakdown.get("parts"):
         extras["breakdowns"] = [{"title": breakdown.get("title") or "Facebook views by followers", "parts": breakdown.get("parts")}]
         end_day = breakdown.get("endDay")
-        if end_day and breakdown.get("startDay"):
-            extras["breakdownRange"] = f"Facebook views: 28 days {fmt_date_label(breakdown.get('startDay'))}-{fmt_date_label(end_day)}"
+        start_day = breakdown.get("startDay")
+        if end_day and start_day:
+            if starts_before_data(start_day):
+                extras["breakdownRange"] = f"Facebook views since Nov 20 ({fmt_date_label(DATA_START)}-{fmt_date_label(end_day)})"
+            else:
+                extras["breakdownRange"] = f"Facebook views: 28 days {fmt_date_label(start_day)}-{fmt_date_label(end_day)}"
         elif end_day:
-            extras["breakdownRange"] = f"Facebook views: 28 days ending {fmt_date_label(end_day)}"
+            try:
+                inferred_start = (parse_date(end_day) - timedelta(days=27)).isoformat()
+            except Exception:
+                inferred_start = None
+            if starts_before_data(inferred_start):
+                extras["breakdownRange"] = f"Facebook views since Nov 20 ({fmt_date_label(DATA_START)}-{fmt_date_label(end_day)})"
+            else:
+                extras["breakdownRange"] = f"Facebook views: 28 days ending {fmt_date_label(end_day)}"
         else:
             extras["breakdownRange"] = "Facebook: last 28 days"
 
@@ -776,7 +859,7 @@ def build_facebook(social_latest, history_snapshots, chart_history=None, offline
     return platform
 
 
-def build_instagram(social_latest, history_snapshots):
+def build_instagram(social_latest, history_snapshots, period_range_totals=None):
     ig = (social_latest or {}).get("instagram") or {}
     if not ig or not ig.get("available"):
         return {
@@ -791,11 +874,25 @@ def build_instagram(social_latest, history_snapshots):
     followers = ig.get("followers")
     media_count = ig.get("mediaCount")
     totals = ig.get("totals") or {}
+    range_all = ((period_range_totals or {}).get("instagram") or {}).get("all") if isinstance(period_range_totals, dict) else None
+    views_total = _num(range_all.get("views")) if isinstance(range_all, dict) and "views" in range_all else totals.get("views")
     window28 = ig.get("window28") or {}
+    w28_start, w28_end = insight_range_dates(window28)
+    if not w28_start:
+        # Instagram's 28-day window ends today; its start is 27 days earlier.
+        w28_start = (parse_date(TODAY) - timedelta(days=27)).isoformat()
+        w28_end = w28_end or parse_date(TODAY).isoformat()
+
+    def instagram_28_label(name):
+        if starts_before_data(w28_start):
+            suffix = f" ({fmt_date_label(DATA_START)}-{fmt_date_label(w28_end)})" if w28_end else ""
+            return f"{name} since Nov 20{suffix}"
+        return f"{name} (28 days)"
+
     metrics = [
         metric("followers", "Followers", followers, history_snapshots, ("instagram", "followers")),
         metric("posts", "Posts", media_count, history_snapshots, ("instagram", "posts")),
-        metric("views", "Views (total)", totals.get("views"), history_snapshots, ("instagram", "views")),
+        metric("views", "Views (total)", views_total, history_snapshots, ("instagram", "views")),
         metric("reach", "Reach (total)", totals.get("reach"), history_snapshots, ("instagram", "reach")),
         metric("reach28", "Reach (28 days)", window28.get("reach"), history_snapshots, ("instagram", "reach28")),
         metric("views28", "Views (28 days)", window28.get("views"), history_snapshots, ("instagram", "views28")),
@@ -811,7 +908,14 @@ def build_instagram(social_latest, history_snapshots):
                 parts.append({"label": label, "value": value})
         if parts:
             extras["breakdowns"] = [{"title": pie.get("kind") or "Breakdown", "parts": parts}]
-            extras["breakdownRange"] = "Instagram: last 28 days"
+            pie_start, pie_end = insight_range_dates(pie)
+            range_start = pie_start or w28_start
+            range_end = pie_end or w28_end
+            if starts_before_data(range_start):
+                suffix = f" ({fmt_date_label(DATA_START)}-{fmt_date_label(range_end)})" if range_end else ""
+                extras["breakdownRange"] = "Instagram: last 28 days"
+            else:
+                extras["breakdownRange"] = "Instagram: last 28 days"
     return {
         "name": "Instagram",
         "handle": "@unseen.faultlines",
@@ -1046,7 +1150,7 @@ def _label_day(d) -> str:
 
 def build_periods(platforms, merged_history, chart_history, yt_page, social_latest,
                   x_data, bsky_posts, bluesky_ok, platform_videos, today=None,
-                  period_range_totals=None):
+                  period_range_totals=None, yt_shares=None):
     """Build the six whole-page totals and per-platform cards for each date window."""
     if today is None:
         today = parse_date(TODAY)
@@ -1063,6 +1167,19 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
     chart_days = (chart_history or {}).get("days") or {}
     if not isinstance(chart_days, dict):
         chart_days = {}
+
+    instagram_ranges = {}
+    if isinstance(period_range_totals, dict) and isinstance(period_range_totals.get("instagram"), dict):
+        instagram_ranges = period_range_totals["instagram"]
+    instagram_all_range = instagram_ranges.get("all")
+
+    def has_instagram_all(kind):
+        return isinstance(instagram_all_range, dict) and kind in instagram_all_range
+
+    def instagram_all_value(kind, fallback=None):
+        if has_instagram_all(kind):
+            return _num(instagram_all_range.get(kind))
+        return fallback
 
     def pm(site, key):
         for m in (platforms.get(site) or {}).get("metrics") or []:
@@ -1188,7 +1305,7 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
     all_view_values = {
         "youtube": pm("youtube", "views"),
         "facebook": pm("facebook", "viewsAll"),
-        "instagram": pm("instagram", "views"),
+        "instagram": instagram_all_value("views", pm("instagram", "views")),
         "x": x_views,
         "bluesky": None,
         "tiktok": pm("tiktok", "views"),
@@ -1280,7 +1397,7 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
     def current_engagement(site, kind):
         if site == "youtube":
             if kind == "shares":
-                return None
+                return _num(yt_shares.get("shares")) if isinstance(yt_shares, dict) else None
             return _num(((yt_page or {}).get("totals") or {}).get(kind))
         if site == "x":
             if not isinstance(xr, list):
@@ -1292,6 +1409,8 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             field = {"likes": "likes", "comments": "replies"}[kind]
             return sum_items(xr, field)
         if site == "instagram":
+            if kind == "likes" and has_instagram_all("likes"):
+                return instagram_all_value("likes")
             if not ig.get("available"):
                 return None
             if kind in ("likes", "comments"):
@@ -1373,10 +1492,6 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
 
     # Instagram's stored daily rows are not reliable range totals. Only the
     # optional, explicitly saved range totals may contribute to these windows.
-    instagram_ranges = {}
-    if isinstance(period_range_totals, dict) and isinstance(period_range_totals.get("instagram"), dict):
-        instagram_ranges = period_range_totals["instagram"]
-
     def daily_tile(period, kind):
         start = parse_date(ranges[period]["start"])
         end = parse_date(ranges[period]["end"])
@@ -1557,6 +1672,15 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
             if site == "bluesky" and kind == "views":
                 excluded.append("Bluesky does not share views")
                 continue
+            if site == "instagram" and has_instagram_all(kind):
+                value = all_values.get(site)
+                if value is not None:
+                    parts[name] = value
+                    included.append(f"{name} {value} (saved all range total)")
+                else:
+                    excluded.append(f"{name} has no saved all-range {kind} total")
+                    no_current_names.append(name)
+                continue
             if site in pre_year_sites:
                 entries = [(day, value) for day, value in daily[kind][site]
                            if year_start <= day <= year_end]
@@ -1604,7 +1728,7 @@ def build_periods(platforms, merged_history, chart_history, yt_page, social_late
         # Every post on every platform is from the current year, so the year's comments/shares
         # equal the current all-time totals (there is no dated comment/share history).
         base = dict(all_engagement_tiles[kind])
-        base["detail"] = "Year (Jan 1-" + _label_day(today) + "), current totals; every post is from this year. " + str(base.get("detail") or base.get("note") or "")
+        base["detail"] = period_headings["year"] + ", current totals; every post is from this year. " + str(base.get("detail") or base.get("note") or "")
         return base
 
     year_views_tile = year_cumulative_tile("views")
@@ -1927,6 +2051,7 @@ def main(argv=None):
     history_path = Path(args.history)
     period_range_totals, _ = safe_load(
         history_path.parent / "period-range-totals.json", "period-range-totals.json")
+    yt_shares, _ = safe_load(history_path.parent / "yt-shares.json", "yt-shares.json")
 
     yt_page, _ = safe_load(analytics_dir / "yt-page-data.json", "yt-page-data.json")
     yt_history, _ = safe_load(analytics_dir / "yt-history.json", "yt-history.json")
@@ -1979,9 +2104,9 @@ def main(argv=None):
         fb_live["daily"], fb_live["error"] = fetch_fb_daily()
         fb_live["breakdown"], _bd_err = fetch_fb_breakdown()
 
-    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, prelim_history, social_latest)
+    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, prelim_history, social_latest, yt_shares)
     facebook_platform = build_facebook(social_latest, prelim_history, chart_history, args.offline, fb_live)
-    instagram_platform = build_instagram(social_latest, prelim_history)
+    instagram_platform = build_instagram(social_latest, prelim_history, period_range_totals)
     x_platform, x_posts = build_x(x_data, prelim_history)
     bluesky_platform, bsky_posts = build_bluesky(args.offline, prelim_history)
 
@@ -2001,9 +2126,9 @@ def main(argv=None):
     merged = [h for h in merged if str(h.get("date", ""))[:10] >= DATA_START]  # hard start: first UF upload
 
     # Recompute metrics with final merged history (so change7/30 use full history incl. today)
-    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, merged, social_latest)
+    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, merged, social_latest, yt_shares)
     facebook_platform = build_facebook(social_latest, merged, chart_history, args.offline, fb_live)
-    instagram_platform = build_instagram(social_latest, merged)
+    instagram_platform = build_instagram(social_latest, merged, period_range_totals)
     x_platform, x_posts = build_x(x_data, merged)
     # Bluesky already fetched (or skipped) above; recompute metrics only using merged history.
     if bluesky_platform.get("status") == "ok":
@@ -2033,6 +2158,7 @@ def main(argv=None):
         platforms, merged, chart_history, yt_page, social_latest, x_data,
         bsky_posts, bluesky_platform.get("status") == "ok", platform_videos,
         period_range_totals=period_range_totals,
+        yt_shares=yt_shares,
     )
     # Keep the legacy key usable for older consumers, but with the same six
     # whole-platform tiles as All time. The frontend reads periods directly.
