@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Build web/data/charts.json for the UF admin dashboard.
 
 Stdlib only. Never prints or writes tokens or emails.
@@ -13,6 +13,7 @@ import sys
 import urllib.request
 import urllib.error
 import urllib.parse
+import re
 from typing import Any
 
 SITES = [
@@ -32,6 +33,8 @@ YT_CHANNEL_START = "2012-05-17"
 IG_VIEWS_START = "2026-12-11"
 BSKY_ACTOR = "unseenfaultlines.bsky.social"
 BSKY_PUBLIC = "https://public.api.bsky.app/xrpc"
+FB_PAGE_ID = "1472921539235790"
+FB_TOKEN_PATH = "/workspace/unseen-faultlines/automation/secrets/fb_page_token"
 
 
 def read_json(path: str) -> Any:
@@ -321,6 +324,13 @@ def http_get_json(url: str, timeout: int = 20) -> Any:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def redact_url_secret(text: str) -> str:
+    # Never leak access tokens in notes/logs.
+    if not text:
+        return text
+    return re.sub(r"(access_token=)[^&\s]+", r"\1REDACTED", str(text))
+
+
 def pt_day_bounds(date: dt.date) -> tuple[int, int]:
     # America/Los_Angeles day boundaries. Use zoneinfo if available; else fixed -08:00/-07:00
     # approximation is risky. Python 3.9+ has zoneinfo; use it.
@@ -337,6 +347,51 @@ def pt_day_bounds(date: dt.date) -> tuple[int, int]:
         start = dt.datetime(date.year, date.month, date.day, 0, 0, 0, tzinfo=dt.timezone(dt.timedelta(hours=-8)))
         end = start + dt.timedelta(days=1)
         return int(start.timestamp()), int(end.timestamp())
+
+
+def fb_end_time_to_day(end_time: str) -> str | None:
+    # end_time like "2026-12-13T08:00:00+0000" = midnight America/Los_Angeles at END of day,
+    # so the day is (end_time in America/Los_Angeles date) minus 1 day.
+    if not end_time:
+        return None
+    try:
+        s = str(end_time).strip()
+        # Python fromisoformat doesn't accept +0000; normalize to +00:00
+        if len(s) >= 5 and (s[-5] in "+-") and s[-3] != ":":
+            s = s[:-2] + ":" + s[-2:]
+        t = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        try:
+            from zoneinfo import ZoneInfo  # type: ignore
+            tz = ZoneInfo("America/Los_Angeles")
+        except Exception:
+            tz = dt.timezone(dt.timedelta(hours=-8))
+        local = t.astimezone(tz)
+        day = (local.date() - dt.timedelta(days=1)).isoformat()
+        return day
+    except Exception:
+        return None
+
+
+def _load_fb_page_token() -> str | None:
+    # Per spec: read via uf_fb_post.require_page_token(). Fallback to token file path.
+    try:
+        automation = "/workspace/unseen-faultlines/automation"
+        if automation not in sys.path:
+            sys.path.insert(0, automation)
+        import uf_fb_post as FB  # type: ignore
+        tok = FB.require_page_token()
+        if tok:
+            return str(tok).strip()
+    except Exception:
+        pass
+    try:
+        if os.path.exists(FB_TOKEN_PATH):
+            with open(FB_TOKEN_PATH, "r", encoding="utf-8") as f:
+                tok = f.read().strip()
+            return tok or None
+    except Exception:
+        pass
+    return None
 
 
 def fetch_ig_day_metric(ig_user_id: str, token: str, metric: str, day: dt.date) -> int | None:
@@ -454,6 +509,100 @@ def fetch_bluesky(store: dict, today: str, notes: list[str]) -> None:
         totals[today] = int(total_likes)
     except Exception:
         notes.append("Bluesky likes: fetch failed; kept cached values.")
+
+
+def _fb_insights_request(token: str, metric: str, extra: dict[str, str] | None = None) -> dict | None:
+    import time as _time
+    base = f"https://graph.facebook.com/v21.0/{FB_PAGE_ID}/insights"
+    params = {
+        "metric": metric,
+        "period": "day",
+        "access_token": token,
+    }
+    if extra:
+        params.update(extra)
+    url = base + "?" + urllib.parse.urlencode(params)
+    for attempt in range(4):
+        try:
+            return http_get_json(url)
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 3:
+                _time.sleep(20 * (attempt + 1))
+                continue
+            raise
+
+
+def fetch_fb_insights(store: dict, notes: list[str]) -> None:
+    token = _load_fb_page_token()
+    if not token:
+        notes.append("Facebook insights: no page token available; kept cached values.")
+        return
+    # Since unix of 2026-10-01 00:00 PT. Compute via pt_day_bounds.
+    start_day = parse_date("2026-08-01")
+    if not start_day:
+        return
+    since_ts, _ = pt_day_bounds(start_day)
+    # Daily metrics
+    try:
+        data = _fb_insights_request(token, "page_media_view,page_follows,page_actions_post_reactions_total", {"since": str(since_ts)})
+        items = (data or {}).get("data") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            raise ValueError("unexpected insights response")
+        days_seen: list[str] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name")
+            values = item.get("values")
+            if not isinstance(values, list):
+                continue
+            for v in values:
+                if not isinstance(v, dict):
+                    continue
+                day = fb_end_time_to_day(v.get("end_time"))
+                if not day:
+                    continue
+                days_seen.append(day)
+                if name == "page_media_view":
+                    val = safe_int(v.get("value"))
+                    if val is not None:
+                        set_metric(store, day, "facebook", "views", val)
+                elif name == "page_follows":
+                    val = safe_int(v.get("value"))
+                    if val is not None:
+                        # API lifetime count is the real follower count for that day; API value wins.
+                        set_metric(store, day, "facebook", "subscribers", val)
+                elif name == "page_actions_post_reactions_total":
+                    raw = v.get("value")
+                    total = 0
+                    if isinstance(raw, dict):
+                        for rv in raw.values():
+                            n = safe_int(rv)
+                            if n:
+                                total += n
+                    elif isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                        total = int(raw)
+                    # {} means 0 reactions that day
+                    set_metric(store, day, "facebook", "likes", total)
+        meta = store.setdefault("meta", {})
+        fbmeta = meta.setdefault("facebook", {})
+        if days_seen:
+            fbmeta["insightsFirstDay"] = min(days_seen)
+            fbmeta["insightsLastDay"] = max(days_seen)
+    except urllib.error.HTTPError as e:
+        msg = f"HTTP {e.code}"
+        try:
+            err = (json.loads(e.read().decode("utf-8")) or {}).get("error") or {}
+            if err.get("message"):
+                msg = str(err["message"]) + (f" (code {err.get('code')})" if err.get("code") is not None else "")
+        except Exception:
+            pass
+        notes.append("Facebook insights: fetch failed; kept cached values (" + redact_url_secret(msg) + ").")
+    except Exception as e:
+        notes.append("Facebook insights: fetch failed; kept cached values (" + redact_url_secret(str(e)) + ").")
+
+
+
 def compute_bluesky_daily_likes(store: dict) -> None:
     # Bluesky likes per day = difference between consecutive daily snapshots of the total (only when both exist)
     meta = store.setdefault("meta", {})
@@ -558,16 +707,32 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
         notes["views"].append(f"Instagram: daily views from Graph API insights, stored from {IG_VIEWS_START} onward (America/Los_Angeles day).")
     else:
         notes["views"].append("Instagram: daily views not available yet (needs Graph API insights).")
-    notes["views"].append("Facebook: daily views not available with current token; left as no data.")
+    fb_view_dates = sorted(d for d, day in (store.get("days") or {}).items() if "views" in (day.get("facebook") or {}))
+    fbmeta = ((store.get("meta") or {}).get("facebook") or {})
+    last_fb = fbmeta.get("insightsLastDay") or (fb_view_dates[-1] if fb_view_dates else None)
+    if fb_view_dates:
+        msg = "Facebook: daily Facebook views (page_media_view) from Graph API Page insights, days in Pacific time"
+        if last_fb:
+            msg += f"; latest day available is {last_fb}."
+        else:
+            msg += "."
+        notes["views"].append(msg)
+    else:
+        notes["views"].append("Facebook: daily Facebook views (page_media_view) from Graph API Page insights, days in Pacific time; not available yet in this run.")
     notes["views"].append("Bluesky: daily views not available from public API; left as no data.")
 
     # Subscribers
     notes["subscribers"].append("YouTube: subscriber count rebuilt from YouTube Analytics daily subscribers gained and lost since the channel began in 2012 (it matches the recorded counts).")
-    fb_dates = [d for d, day in (store.get("days") or {}).items() if "subscribers" in (day.get("facebook") or {})]
+    fb_dates = sorted(d for d, day in (store.get("days") or {}).items() if "subscribers" in (day.get("facebook") or {}))
     ig_dates_s = [d for d, day in (store.get("days") or {}).items() if "subscribers" in (day.get("instagram") or {})]
     b_dates = [d for d, day in (store.get("days") or {}).items() if "subscribers" in (day.get("bluesky") or {})]
+    fbmeta = ((store.get("meta") or {}).get("facebook") or {})
+    fb_first = fbmeta.get("insightsFirstDay") or (fb_dates[0] if fb_dates else None)
     if fb_dates:
-        notes["subscribers"].append(f"Facebook: follower snapshots from {min(fb_dates)} onward (no full history).")
+        if fb_first:
+            notes["subscribers"].append(f"Facebook: follower counts from Graph API page_follows history from {fb_first}.")
+        else:
+            notes["subscribers"].append("Facebook: follower counts from Graph API page_follows history.")
     else:
         notes["subscribers"].append("Facebook: follower history not available.")
     if ig_dates_s:
@@ -589,7 +754,11 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
         notes["likes"].append(f"Instagram: daily likes from Graph API insights, stored from {IG_VIEWS_START} onward.")
     else:
         notes["likes"].append("Instagram: daily likes not available yet (needs Graph API insights).")
-    notes["likes"].append("Facebook: post likes not available with current token; left as no data.")
+    fb_like_dates = sorted(d for d, day in (store.get("days") or {}).items() if "likes" in (day.get("facebook") or {}))
+    if fb_like_dates:
+        notes["likes"].append("Facebook: daily reactions on Page posts from Graph API Page insights (page_actions_post_reactions_total).")
+    else:
+        notes["likes"].append("Facebook: daily reactions on Page posts from Graph API Page insights (page_actions_post_reactions_total); not available yet in this run.")
     b_like_dates = [d for d, day in (store.get("days") or {}).items() if "likes" in (day.get("bluesky") or {})]
     if b_like_dates:
         notes["likes"].append("Bluesky: daily likes estimated as the change in total likes on our posts between consecutive snapshots (starts once two snapshots exist).")
@@ -696,6 +865,7 @@ def main(argv: list[str]) -> int:
         fetch_ig_insights(store, parse_date(today) or dt.date.today(), notes_extra)
         fetch_bluesky(store, today, notes_extra)
         compute_bluesky_daily_likes(store)
+        fetch_fb_insights(store, notes_extra)
     else:
         # still compute bluesky deltas from any cached totals
         compute_bluesky_daily_likes(store)

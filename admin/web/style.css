@@ -353,7 +353,8 @@ a.site-switch-seg:focus-visible {
 .status-unavailable { color: #e59a9a; background: rgba(217,108,108,0.1); border-color: rgba(217,108,108,0.25); }
 .status-connect-later { color: #9aaec5; background: rgba(143,163,191,0.08); border-color: rgba(143,163,191,0.2); }
 
-.metrics { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; flex: 1; }
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-bottom: 14px; flex: 1; align-content: start; }
+.metric { min-width: 0; }
 .metric-label {
   display: block;
   font-size: 0.74rem;
@@ -732,12 +733,19 @@ th.sortable.sorted { color: var(--amber); }
   .site-header { flex-direction: column; align-items: flex-start; }
   .data-table { font-size: 0.84rem; }
   .data-table th, .data-table td { padding: 10px 10px; }
+  /* Keep two metric columns on narrow screens, but stack label/value and allow wrapping. */
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+  .metric-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .metric-value { font-size: 1.7rem; overflow-wrap: anywhere; }
+  .metric-deltas { gap: 2px 8px; }
 }
 @media (max-width: 520px) {
   .page { padding: 20px 14px 28px; }
   .summary-value { font-size: 2.2rem; }
   .upcoming-item { flex-direction: column; gap: 4px; }
   .upcoming-date { min-width: 0; }
+  .metric-value { font-size: 1.55rem; }
+  .metric-label { font-size: 0.68rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

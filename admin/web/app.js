@@ -276,6 +276,15 @@
       addBlock('Instagram', parts, igExtras.breakdownRange || 'Instagram: last 28 days');
     }
 
+    var fbP = safeObj(platforms.facebook);
+    var fbExtras = safeObj(fbP.extras);
+    var fbBreakdowns = safeArr(fbExtras.breakdowns);
+    if (fbBreakdowns.length) {
+      var fbB = safeObj(fbBreakdowns[0]);
+      var fbParts = safeArr(fbB.parts).map(function (p) { return { label: p.label, views: p.value }; }).filter(function (p) { return p.label; });
+      addBlock('Facebook', fbParts, fbExtras.breakdownRange || 'Facebook: last 28 days');
+    }
+
     if (!blocks.length) { panel.hidden = true; return; }
     panel.hidden = false;
     var sub = $('trafficPanelSub');

@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -20,6 +21,9 @@ TODAY = datetime.now(DENVER).date().isoformat()  # America/Denver date
 BSKY_ACTOR = "unseenfaultlines.bsky.social"
 BSKY_PROFILE = "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + BSKY_ACTOR
 BSKY_FEED = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=" + BSKY_ACTOR + "&limit=50"
+FB_PAGE_ID = "1472921539235790"
+FB_TOKEN_PATH = "/workspace/unseen-faultlines/automation/secrets/fb_page_token"
+FB_LIVE_REF: dict = {}
 
 
 def load_json(path: Path):
@@ -40,6 +44,189 @@ def fetch_json(url: str, timeout: int = 20):
     req = urllib.request.Request(url, headers={"User-Agent": "uf-admin-collector/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def redact_url_secret(text: str) -> str:
+    if not text:
+        return text
+    import re
+    return re.sub(r"(access_token=)[^&\s]+", r"\1REDACTED", str(text))
+
+
+def _load_fb_page_token() -> str | None:
+    try:
+        if os.path.exists(FB_TOKEN_PATH):
+            with open(FB_TOKEN_PATH, "r", encoding="utf-8") as f:
+                tok = f.read().strip()
+            return tok or None
+    except Exception:
+        pass
+    return None
+
+
+def _fb_end_time_to_day(end_time: str) -> str | None:
+    if not end_time:
+        return None
+    try:
+        s = str(end_time).strip()
+        if len(s) >= 5 and (s[-5] in "+-") and s[-3] != ":":
+            s = s[:-2] + ":" + s[-2:]
+        t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        try:
+            from zoneinfo import ZoneInfo as _ZI
+            tz = _ZI("America/Los_Angeles")
+        except Exception:
+            tz = timezone(timedelta(hours=-8))
+        local = t.astimezone(tz)
+        return (local.date() - timedelta(days=1)).isoformat()
+    except Exception:
+        return None
+
+
+def _fb_day_unix_pt(day_str: str) -> int | None:
+    try:
+        d = datetime.strptime(day_str[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+    try:
+        from zoneinfo import ZoneInfo as _ZI
+        tz = _ZI("America/Los_Angeles")
+        start = datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=tz)
+    except Exception:
+        start = datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=timezone(timedelta(hours=-8)))
+    return int(start.timestamp())
+
+
+def load_chart_history(analytics_dir: Path, out_path: Path, history_path: Path | None = None) -> dict:
+    candidates = []
+    if history_path is not None:
+        candidates.append(Path(history_path).parent / "chart-history.json")
+    candidates += [
+        Path(__file__).resolve().parent.parent / "data" / "chart-history.json",
+        analytics_dir / "chart-history.json",
+    ]
+    for p in candidates:
+        try:
+            if p.exists():
+                data = load_json(p)
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            continue
+    return {}
+
+
+def fb_views_from_chart_history(chart_history: dict) -> tuple[int | None, int | None, str | None]:
+    days = (chart_history or {}).get("days") or {}
+    items = []
+    for day, obj in days.items():
+        if not isinstance(obj, dict):
+            continue
+        fb = obj.get("facebook") or {}
+        if isinstance(fb, dict) and isinstance(fb.get("views"), (int, float)) and not isinstance(fb.get("views"), bool):
+            try:
+                dd = parse_date(day)
+            except Exception:
+                continue
+            items.append((dd, int(fb["views"])))
+    if not items:
+        return None, None, None
+    items.sort()
+    total = sum(v for _, v in items)
+    last28 = sum(v for _, v in items[-28:])
+    last_day = items[-1][0].isoformat()
+    return total, last28, last_day
+
+
+def _fb_graph_get(path: str, params: dict) -> tuple[dict | None, str | None]:
+    """GET Graph API. Returns (data, error_text). Error text includes the Graph message, never the token."""
+    import time as _time
+    token = _load_fb_page_token()
+    if not token:
+        return None, "Facebook Page token file not found"
+    q = dict(params, access_token=token)
+    url = f"https://graph.facebook.com/v21.0/{path}?" + urllib.parse.urlencode(q)
+    last_err = "unknown error"
+    for attempt in range(4):
+        try:
+            data = fetch_json(url)
+            if isinstance(data, dict):
+                data.pop("paging", None)
+            return data, None
+        except urllib.error.HTTPError as e:
+            try:
+                body = json.loads(e.read().decode("utf-8"))
+                err = body.get("error") or {}
+                msg = err.get("message") or f"HTTP {e.code}"
+                code = err.get("code")
+                last_err = redact_url_secret(f"{msg}" + (f" (code {code})" if code is not None else ""))
+            except Exception:
+                last_err = f"HTTP {e.code}"
+            if e.code == 429 and attempt < 3:
+                _time.sleep(20 * (attempt + 1))
+                continue
+            return None, last_err
+        except Exception as e:
+            return None, redact_url_secret(f"{e.__class__.__name__}: {e}")
+    return None, last_err
+
+
+def fetch_fb_daily() -> tuple[dict, str | None]:
+    """Daily Facebook Page insights keyed by Pacific day: views (page_media_view), followers (page_follows)."""
+    since = _fb_day_unix_pt("2026-08-01")
+    data, err = _fb_graph_get(f"{FB_PAGE_ID}/insights", {
+        "metric": "page_media_view,page_follows", "period": "day", "since": str(since)})
+    if err:
+        return {}, err
+    out: dict = {}
+    for item in (data or {}).get("data") or []:
+        name = item.get("name")
+        key = {"page_media_view": "views", "page_follows": "followers"}.get(name)
+        if not key:
+            continue
+        for v in item.get("values") or []:
+            day = _fb_end_time_to_day(v.get("end_time"))
+            val = v.get("value")
+            if day and isinstance(val, (int, float)) and not isinstance(val, bool):
+                out.setdefault(day, {})[key] = int(val)
+    return out, None
+
+
+def fetch_fb_breakdown() -> tuple[dict | None, str | None]:
+    data, err = _fb_graph_get(f"{FB_PAGE_ID}/insights", {
+        "metric": "page_media_view", "period": "days_28", "breakdown": "is_from_followers"})
+    if err:
+        return None, err
+    rows = []
+    for item in (data or {}).get("data") or []:
+        for v in item.get("values") or []:
+            if "is_from_followers" in v and isinstance(v.get("value"), (int, float)):
+                rows.append(v)
+    if not rows:
+        return None, "Facebook returned no follower breakdown values"
+    last_end = max(str(v.get("end_time") or "") for v in rows)
+    parts = {}
+    start_t = None
+    for v in rows:
+        if str(v.get("end_time") or "") != last_end:
+            continue
+        label = "From followers" if str(v.get("is_from_followers")) == "1" else "From non-followers"
+        parts[label] = int(v["value"])
+        start_t = v.get("start_time") or start_t
+    final = [{"label": l, "value": parts[l]} for l in ("From followers", "From non-followers") if l in parts]
+    if not final:
+        return None, "Facebook returned no follower breakdown values"
+    out = {"title": "Facebook views by followers", "parts": final, "endDay": _fb_end_time_to_day(last_end)}
+    if start_t:
+        try:
+            st = str(start_t)
+            if len(st) >= 5 and st[-5] in "+-" and st[-3] != ":":
+                st = st[:-2] + ":" + st[-2:]
+            from zoneinfo import ZoneInfo as _ZI
+            out["startDay"] = datetime.fromisoformat(st).astimezone(_ZI("America/Los_Angeles")).date().isoformat()
+        except Exception:
+            pass
+    return out, None
 
 
 def parse_date(s: str):
@@ -311,7 +498,7 @@ def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None):
             if entry["youtube"]:
                 yt_hist_entries.append(entry)
     return platform, ep_list, upcoming, yt_hist_entries
-def build_facebook(social_latest, history_snapshots):
+def build_facebook(social_latest, history_snapshots, chart_history=None, offline=False, fb_live=None):
     fb = (social_latest or {}).get("facebook") or {}
     if not fb or not fb.get("available"):
         return {
@@ -330,16 +517,89 @@ def build_facebook(social_latest, history_snapshots):
         metric("followers", "Followers", followers, history_snapshots, ("facebook", "followers")),
         metric("posts", "Posts (recent)", post_count, history_snapshots, ("facebook", "posts")),
     ]
-    note = "Post reach and engagement are not available for this app token (needs pages_read_user_content or Page Public Content Access)."
-    return {
+
+    # FB views: live daily Page insights fetched in this run; fall back to stored chart history.
+    fb_live = fb_live or {}
+    daily = fb_live.get("daily") or {}
+    vdays = sorted(d for d, v in daily.items() if "views" in v)
+    if vdays:
+        views_all = sum(daily[d]["views"] for d in vdays)
+        last_fb_day = vdays[-1]
+        last_dt = parse_date(last_fb_day)
+        w0 = (last_dt - timedelta(days=27)).isoformat()
+        win = [d for d in vdays if w0 <= d <= last_fb_day]
+        views_28 = sum(daily[d]["views"] for d in win) if len(win) == 28 else None
+        w28_start = w0
+    else:
+        views_all, views_28, last_fb_day = fb_views_from_chart_history(chart_history or {})
+        w28_start = None
+        if last_fb_day:
+            w28_start = (parse_date(last_fb_day) - timedelta(days=27)).isoformat()
+    if views_all is not None:
+        metrics.append({
+            "key": "viewsAll", "label": f"Facebook views, all time (through {fmt_date_label(last_fb_day)})" if last_fb_day else "Facebook views, all time", "value": views_all,
+            "change7": None, "change30": None, "changeNote": None,
+        })
+    if views_28 is not None:
+        metrics.append({
+            "key": "views28", "label": f"Facebook views, 28 days ({fmt_date_label(w28_start)}-{fmt_date_label(last_fb_day)})" if w28_start and last_fb_day else "Facebook views, 28 days", "value": views_28,
+            "change7": None, "change30": None, "changeNote": None,
+        })
+
+    post_stats = fb.get("postStats") or {}
+    # reactions/comments/shares totals on recent posts when available and fields exist
+    def _sum_posts(field):
+        total = 0
+        seen = False
+        for p in posts:
+            if isinstance(p, dict) and field in p and isinstance(p.get(field), (int, float)) and not isinstance(p.get(field), bool):
+                total += int(p.get(field))
+                seen = True
+        return total if seen else None
+
+    if post_stats.get("available"):
+        reacts = _sum_posts("reactions")
+        comments = _sum_posts("comments")
+        shares = _sum_posts("shares")
+        if reacts is not None:
+            metrics.append({"key": "reactions", "label": "Reactions (all posts)", "value": reacts, "change7": None, "change30": None, "changeNote": None})
+        if comments is not None:
+            metrics.append({"key": "comments", "label": "Comments (all posts)", "value": comments, "change7": None, "change30": None, "changeNote": None})
+        if shares is not None:
+            metrics.append({"key": "shares", "label": "Shares (all posts)", "value": shares, "change7": None, "change30": None, "changeNote": None})
+
+    if last_fb_day:
+        note = f"Views are Facebook views (times Page content was shown on screen) from Page insights, Pacific-time days through {fmt_date_label(last_fb_day)}. Reactions, comments and shares are totals on the {post_count} posts listed by Facebook."
+    elif fb_live.get("error"):
+        note = f"Facebook views not available: {fb_live.get('error')}. Reactions, comments and shares are totals on the {post_count} posts listed by Facebook."
+    else:
+        note = f"Facebook views not available yet. Reactions, comments and shares are totals on the {post_count} posts listed by Facebook."
+
+    extras = {}
+    breakdown = fb_live.get("breakdown")
+    fb_views_error = fb_live.get("error")
+    if isinstance(breakdown, dict) and isinstance(breakdown.get("parts"), list) and breakdown.get("parts"):
+        extras["breakdowns"] = [{"title": breakdown.get("title") or "Facebook views by followers", "parts": breakdown.get("parts")}]
+        end_day = breakdown.get("endDay")
+        if end_day and breakdown.get("startDay"):
+            extras["breakdownRange"] = f"Facebook views: 28 days {fmt_date_label(breakdown.get('startDay'))}-{fmt_date_label(end_day)}"
+        elif end_day:
+            extras["breakdownRange"] = f"Facebook views: 28 days ending {fmt_date_label(end_day)}"
+        else:
+            extras["breakdownRange"] = "Facebook: last 28 days"
+
+    platform = {
         "name": "Facebook",
         "handle": "Unseen Faultlines",
         "url": "https://www.facebook.com/profile.php?id=61569603121389",
         "status": "ok",
         "note": note,
         "metrics": metrics,
-        "extras": {},
+        "extras": extras,
     }
+    if fb_views_error:
+        platform["_fbViewsError"] = fb_views_error
+    return platform
 
 
 def build_instagram(social_latest, history_snapshots):
@@ -541,11 +801,41 @@ def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bs
     igv = _num((ig.get("totals") or {}).get("views")) if ig.get("available") else None
     tiles.append({"key": "igViews", "label": "Instagram views", "value": igv,
                   "note": "All posts, all time" if igv is not None else "Not available"})
-    tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Needs permission",
-                  "note": "Facebook does not share Page views with this app token yet"})
+    # Facebook views: all-time sum of stored daily FB views (from chart-history).
+    fb_views_all = None
+    fb_last_day = None
+    try:
+        chart_history = (platforms.get("_chartHistory") or {})  # not used; handled via closure below
+    except Exception:
+        chart_history = {}
+    # values computed by caller and injected via social_latest/merged context not available here;
+    # so read from platforms.facebook metrics if present.
+    for m in (platforms.get("facebook") or {}).get("metrics") or []:
+        if m.get("key") == "viewsAll":
+            fb_views_all = _num(m.get("value"))
+    fb_note_day = (platforms.get("facebook") or {}).get("_fbLastDay")
+    fb_live_err = (platforms.get("facebook") or {}).get("_fbLiveError")
+    if fb_views_all is not None:
+        note = "Facebook views, all Page content, all time"
+        if fb_note_day:
+            note += f" (through {fmt_date_label(fb_note_day)})"
+        tiles.append({"key": "fbViews", "label": "Facebook views", "value": fb_views_all, "note": note})
+    else:
+        # Keep "Needs permission" only if the error is a permission error; otherwise "Not available".
+        fb_err = fb_live_err or (platforms.get("facebook") or {}).get("_fbViewsError")
+        low = str(fb_err or "").lower()
+        if fb_err and ("permission" in low or "(#10)" in low or "code 10" in low or "code 200" in low):
+            tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Needs permission",
+                          "note": "Facebook error: " + str(fb_err)})
+        elif fb_err:
+            tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Not available",
+                          "note": str(fb_err)})
+        else:
+            tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Not available",
+                          "note": "Facebook Page view history not available yet"})
 
     # Row 3: engagement
-    def eng(field_x, field_b, field_ig, yt_field):
+    def eng(field_x, field_b, field_ig, yt_field, fb_field=None):
         parts, missing = [], []
         yt_t = _num(((yt_page or {}).get("totals") or {}).get(yt_field)) if yt_field else None
         if yt_field:
@@ -565,16 +855,24 @@ def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bs
             parts.append(("Bluesky", sum((_num(p.get(field_b)) or 0) for p in bsky_posts)))
         else:
             missing.append("Bluesky")
-        missing.append("Facebook")
+        # Facebook: totals from recent posts when available
+        fb_posts = fb.get("posts") if isinstance(fb, dict) else None
+        fb_post_stats = (fb.get("postStats") or {}) if isinstance(fb, dict) else {}
+        if fb_field and isinstance(fb_posts, list) and fb_post_stats.get("available") and all(fb_field in p for p in fb_posts):
+            parts.append(("Facebook", sum((_num(p.get(fb_field)) or 0) for p in fb_posts)))
+        else:
+            missing.append("Facebook")
         return parts, missing
 
-    for key, label, fx, fb_, fi, fy in [
-        ("likes", "Total likes", "likes", "likes", "likes", "likes"),
-        ("comments", "Total comments and replies", "replies", "replies", "comments", "comments"),
-        ("shares", "Total shares and reposts", "reposts", "reposts", "shares", None),
+    for key, label, fx, fb_, fi, fy, fbf in [
+        ("likes", "Total likes", "likes", "likes", "likes", "likes", "reactions"),
+        ("comments", "Total comments and replies", "replies", "replies", "comments", "comments", "comments"),
+        ("shares", "Total shares and reposts", "reposts", "reposts", "shares", None, "shares"),
     ]:
-        parts, missing = eng(fx, fb_, fi, fy)
+        parts, missing = eng(fx, fb_, fi, fy, fbf)
         note = "Includes " + ", ".join(n for n, _ in parts) if parts else "No data"
+        if key == "likes" and any(n == "Facebook" for n, _ in parts):
+            note += " (Facebook counts all reactions)"
         if key == "shares" and isinstance(xr, list):
             q = sum((_num(p.get("quotes")) or 0) for p in xr)
             if q:
@@ -593,8 +891,15 @@ def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bs
     # followers gained
     fg_parts, fg_missing = [], []
     names = {"youtube": "YouTube", "facebook": "Facebook", "instagram": "Instagram", "x": "X", "bluesky": "Bluesky"}
+    chart_days = ((platforms.get("_chartHistory") or {}).get("days") or {})
+    chart_base = chart_days.get(start.isoformat()) if isinstance(chart_days, dict) else None
     for site, hk in [("youtube", "subscribers"), ("facebook", "followers"), ("instagram", "followers"), ("x", "followers"), ("bluesky", "followers")]:
         b = _num(((base or {}).get(site) or {}).get(hk))
+        # FB follower baseline fallback: chart-history page_follows (subscribers) for Dec 7 etc.
+        if b is None and site == "facebook" and isinstance(chart_base, dict):
+            b = _num(((chart_base.get("facebook") or {}).get("subscribers")))
+        if b is None and site == "facebook":
+            b = _num(((FB_LIVE_REF.get("daily") or {}).get(start.isoformat()) or {}).get("followers"))
         cur = pm(site, "followers")
         if b is not None and cur is not None:
             fg_parts.append((names[site], cur - b))
@@ -610,7 +915,7 @@ def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bs
     cv = pm("youtube", "views")
     if bv is not None and cv is not None:
         tiles.append({"key": "viewsGained7", "label": "Views gained, last 7 days", "value": cv - bv,
-                      "note": f"YouTube only, {_label_day(start)} to {_label_day(today)}; no 7-day history yet for Instagram or X; Facebook and Bluesky do not share views"})
+                      "note": f"YouTube only, {_label_day(start)} to {_label_day(today)}; no 7-day history yet for Instagram or X; Bluesky does not share views"})
     else:
         tiles.append({"key": "viewsGained7", "label": "Views gained, last 7 days", "value": None,
                       "note": f"No YouTube view count saved for {_label_day(start)}"})
@@ -819,9 +1124,16 @@ def main(argv=None):
                 yt_hist_entries.append(entry)
 
     prelim_history = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, {"date": TODAY})
+    chart_history = load_chart_history(analytics_dir, out_path, Path(args.history))
+    fb_live = {"daily": {}, "breakdown": None, "error": None}
+    if not args.offline:
+        fb_live["daily"], fb_live["error"] = fetch_fb_daily()
+        FB_LIVE_REF.clear()
+        FB_LIVE_REF.update(fb_live)
+        fb_live["breakdown"], _bd_err = fetch_fb_breakdown()
 
     youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, prelim_history, social_latest)
-    facebook_platform = build_facebook(social_latest, prelim_history)
+    facebook_platform = build_facebook(social_latest, prelim_history, chart_history, args.offline, fb_live)
     instagram_platform = build_instagram(social_latest, prelim_history)
     x_platform, x_posts = build_x(x_data, prelim_history)
     bluesky_platform, bsky_posts = build_bluesky(args.offline, prelim_history)
@@ -840,7 +1152,7 @@ def main(argv=None):
 
     # Recompute metrics with final merged history (so change7/30 use full history incl. today)
     youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, merged, social_latest)
-    facebook_platform = build_facebook(social_latest, merged)
+    facebook_platform = build_facebook(social_latest, merged, chart_history, args.offline, fb_live)
     instagram_platform = build_instagram(social_latest, merged)
     x_platform, x_posts = build_x(x_data, merged)
     # Bluesky already fetched (or skipped) above; recompute metrics only using merged history.
@@ -855,6 +1167,16 @@ def main(argv=None):
         "facebook": facebook_platform,
         "instagram": instagram_platform,
     }
+    # Inject chart-history for overview helpers (FB follower baseline / last day) without leaking into output.
+    fb_views_all, _fb_views_28, fb_last_day = fb_views_from_chart_history(chart_history or {})
+    platforms["_chartHistory"] = chart_history or {}
+    facebook_platform["_fbLastDay"] = fb_last_day
+    _vd = sorted(d for d, v in (fb_live.get("daily") or {}).items() if "views" in v)
+    if _vd:
+        facebook_platform["_fbLastDay"] = _vd[-1]
+    facebook_platform["_fbLiveError"] = fb_live.get("error")
+    # Carry over any FB views breakdown fetch error (already stored on platform) for overview note logic.
+
     today_snap = build_today_snapshot(platforms)
     merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap)
 
@@ -862,6 +1184,13 @@ def main(argv=None):
         overview = build_overview(platforms, merged, yt_page, social_latest, x_data, bsky_posts, bluesky_platform.get("status") == "ok")
     except Exception as e:
         overview = {"tiles": [], "error": e.__class__.__name__}
+    # remove internal helper key before writing
+    platforms.pop("_chartHistory", None)
+    for p in platforms.values():
+        if isinstance(p, dict):
+            p.pop("_fbLastDay", None)
+            p.pop("_fbViewsError", None)
+            p.pop("_fbLiveError", None)
 
     now = datetime.now(DENVER)
     stats = {
