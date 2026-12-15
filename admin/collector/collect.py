@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Build data/stats.json for the Unseen Faultlines admin dashboard.
 
 Stdlib only. Never prints or writes any token or email address.
@@ -160,7 +160,40 @@ def metric(key, label, value, snapshots, key_path):
     }
 
 
-def build_youtube(yt_page, yt_history, history_snapshots):
+YT_TRAFFIC_LABELS = {
+    "YT_SEARCH": "YouTube search",
+    "SUBSCRIBER": "Subscriber feeds",
+    "SHORTS": "Shorts feed",
+    "EXT_URL": "External sites",
+    "NO_LINK_OTHER": "Direct or unknown",
+    "RELATED_VIDEO": "Suggested videos",
+    "PLAYLIST": "Playlists",
+    "NOTIFICATION": "Notifications",
+    "YT_CHANNEL": "Channel pages",
+    "YT_OTHER_PAGE": "Other YouTube pages",
+    "BROWSE": "Browse (Home)",
+}
+
+
+def fmt_range_label(since: str | None, until: str | None) -> str | None:
+    if not since or not until:
+        return None
+    try:
+        s = parse_date(since)
+        u = parse_date(until)
+    except Exception:
+        return None
+    same_year = s.year == u.year
+    s_label = s.strftime("%b %-d") if os.name != "nt" else s.strftime("%b %#d")
+    if same_year:
+        u_label = u.strftime("%b %-d, %Y") if os.name != "nt" else u.strftime("%b %#d, %Y")
+    else:
+        s_label = s.strftime("%b %-d, %Y") if os.name != "nt" else s.strftime("%b %#d, %Y")
+        u_label = u.strftime("%b %-d, %Y") if os.name != "nt" else u.strftime("%b %#d, %Y")
+    return f"{s_label} - {u_label}"
+
+
+def build_youtube(yt_page, yt_history, history_snapshots, social_latest=None):
     if not yt_page:
         return {
             "name": "YouTube",
@@ -195,10 +228,21 @@ def build_youtube(yt_page, yt_history, history_snapshots):
     social = yt_page.get("social", {}) or {}
     yt_social = social.get("youtube", {}) or {}
     for part in yt_social.get("parts", []) or []:
-        label = part.get("label")
+        key = part.get("key")
+        raw_label = part.get("label")
+        label = YT_TRAFFIC_LABELS.get(key) or raw_label or key
         v = part.get("views")
         if label and isinstance(v, (int, float)):
-            traffic_sources.append({"label": label, "views": v})
+            traffic_sources.append({"label": label, "views": v, "key": key})
+
+    # traffic range from page data, fallback to social-latest
+    since = yt_social.get("since")
+    until = yt_social.get("until")
+    if (not since or not until) and isinstance(social_latest, dict):
+        yt_t = (social_latest.get("youtubeTraffic") or {})
+        since = since or yt_t.get("since")
+        until = until or yt_t.get("until")
+    traffic_range = fmt_range_label(since, until)
 
     note_parts = []
     if analytics.get("available"):
@@ -207,6 +251,9 @@ def build_youtube(yt_page, yt_history, history_snapshots):
             note_parts.append(lag)
     note = " ".join(note_parts) if note_parts else "Public channel totals from YouTube data."
 
+    extras = {"trafficSources": traffic_sources}
+    if traffic_range:
+        extras["trafficRange"] = f"YouTube: {traffic_range}"
     platform = {
         "name": "YouTube",
         "handle": "@UnseenFaultlines",
@@ -214,7 +261,7 @@ def build_youtube(yt_page, yt_history, history_snapshots):
         "status": "ok",
         "note": note,
         "metrics": metrics,
-        "extras": {"trafficSources": traffic_sources},
+        "extras": extras,
     }
 
     # episodes list
@@ -319,6 +366,18 @@ def build_instagram(social_latest, history_snapshots):
         metric("reach28", "Reach (28 days)", window28.get("reach"), history_snapshots, ("instagram", "reach28")),
         metric("views28", "Views (28 days)", window28.get("views"), history_snapshots, ("instagram", "views28")),
     ]
+    extras = {}
+    pie = ig.get("pie") or {}
+    if pie.get("available") and isinstance(pie.get("parts"), list) and pie.get("parts"):
+        parts = []
+        for part in pie.get("parts") or []:
+            label = part.get("label")
+            value = part.get("value")
+            if label and isinstance(value, (int, float)):
+                parts.append({"label": label, "value": value})
+        if parts:
+            extras["breakdowns"] = [{"title": pie.get("kind") or "Breakdown", "parts": parts}]
+            extras["breakdownRange"] = "Instagram: last 28 days"
     return {
         "name": "Instagram",
         "handle": "@unseen.faultlines",
@@ -326,7 +385,7 @@ def build_instagram(social_latest, history_snapshots):
         "status": "ok",
         "note": "Metrics from the Instagram professional account.",
         "metrics": metrics,
-        "extras": {},
+        "extras": extras,
     }
 
 
@@ -431,6 +490,151 @@ def build_bluesky(offline: bool, history_snapshots):
         "metrics": metrics,
         "extras": {},
     }, bsky_posts[:20]
+
+def _num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _denver_day(iso: str | None):
+    if not iso:
+        return None
+    try:
+        d = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+        if d.tzinfo is None:
+            return d.date()
+        return d.astimezone(DENVER).date()
+    except Exception:
+        try:
+            return datetime.fromisoformat(str(iso)[:10]).date()
+        except Exception:
+            return None
+
+
+def _label_day(d) -> str:
+    return f"{d.strftime('%b')} {d.day}"
+
+
+def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bsky_posts, bluesky_ok):
+    today = datetime.now(DENVER).date()
+    start = today - timedelta(days=7)  # baseline day for "last 7 days"
+    win_start = start + timedelta(days=1)
+    rng = f"{_label_day(win_start)}-{_label_day(today)}"
+    sl = social_latest or {}
+    ig = sl.get("instagram") or {}
+    fb = sl.get("facebook") or {}
+
+    def pm(site, key):
+        for m in (platforms.get(site) or {}).get("metrics") or []:
+            if m.get("key") == key:
+                return _num(m.get("value"))
+        return None
+
+    tiles = []
+    # Row 2: views by site
+    xr = (x_data or {}).get("recentPosts") if isinstance(x_data, dict) else None
+    if isinstance(xr, list):
+        xv = sum((_num(p.get("impressions")) or 0) for p in xr)
+        tiles.append({"key": "xViews", "label": "X views", "value": xv,
+                      "note": f"Impressions on {len(xr)} recent X posts, all time"})
+    else:
+        tiles.append({"key": "xViews", "label": "X views", "value": None, "note": "X data file not available"})
+    igv = _num((ig.get("totals") or {}).get("views")) if ig.get("available") else None
+    tiles.append({"key": "igViews", "label": "Instagram views", "value": igv,
+                  "note": "All posts, all time" if igv is not None else "Not available"})
+    tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Needs permission",
+                  "note": "Facebook does not share Page views with this app token yet"})
+
+    # Row 3: engagement
+    def eng(field_x, field_b, field_ig, yt_field):
+        parts, missing = [], []
+        yt_t = _num(((yt_page or {}).get("totals") or {}).get(yt_field)) if yt_field else None
+        if yt_field:
+            (parts.append(("YouTube", yt_t)) if yt_t is not None else missing.append("YouTube"))
+        else:
+            missing.append("YouTube")
+        if isinstance(xr, list):
+            parts.append(("X", sum((_num(p.get(field_x)) or 0) for p in xr)))
+        else:
+            missing.append("X")
+        reels = ig.get("reels")
+        if ig.get("available") and isinstance(reels, list) and all(field_ig in r for r in reels):
+            parts.append(("Instagram", sum((_num(r.get(field_ig)) or 0) for r in reels)))
+        else:
+            missing.append("Instagram")
+        if bluesky_ok and isinstance(bsky_posts, list):
+            parts.append(("Bluesky", sum((_num(p.get(field_b)) or 0) for p in bsky_posts)))
+        else:
+            missing.append("Bluesky")
+        missing.append("Facebook")
+        return parts, missing
+
+    for key, label, fx, fb_, fi, fy in [
+        ("likes", "Total likes", "likes", "likes", "likes", "likes"),
+        ("comments", "Total comments and replies", "replies", "replies", "comments", "comments"),
+        ("shares", "Total shares and reposts", "reposts", "reposts", "shares", None),
+    ]:
+        parts, missing = eng(fx, fb_, fi, fy)
+        note = "Includes " + ", ".join(n for n, _ in parts) if parts else "No data"
+        if key == "shares" and isinstance(xr, list):
+            q = sum((_num(p.get("quotes")) or 0) for p in xr)
+            if q:
+                parts = [(n, v + q if n == "X" else v) for n, v in parts]
+                note += " (X includes quote posts)"
+        if missing:
+            note += "; no data from " + " and ".join(missing)
+        tiles.append({"key": key, "label": label, "value": sum(v for _, v in parts) if parts else None, "note": note,
+                      "parts": {n: v for n, v in parts}})
+
+    # Row 4: last 7 days
+    base = None
+    for s in merged_history or []:
+        if s.get("date") == start.isoformat():
+            base = s
+    # followers gained
+    fg_parts, fg_missing = [], []
+    names = {"youtube": "YouTube", "facebook": "Facebook", "instagram": "Instagram", "x": "X", "bluesky": "Bluesky"}
+    for site, hk in [("youtube", "subscribers"), ("facebook", "followers"), ("instagram", "followers"), ("x", "followers"), ("bluesky", "followers")]:
+        b = _num(((base or {}).get(site) or {}).get(hk))
+        cur = pm(site, "followers")
+        if b is not None and cur is not None:
+            fg_parts.append((names[site], cur - b))
+        else:
+            fg_missing.append(names[site])
+    note = (f"{_label_day(start)} to {_label_day(today)}: " + ", ".join(f"{n} {v:+d}" for n, v in fg_parts)) if fg_parts else "No baseline"
+    if fg_missing:
+        note += "; no " + _label_day(start) + " count for " + ", ".join(fg_missing)
+    tiles.append({"key": "followersGained7", "label": "Followers gained, last 7 days",
+                  "value": sum(v for _, v in fg_parts) if fg_parts else None, "note": note})
+    # views gained
+    bv = _num(((base or {}).get("youtube") or {}).get("views"))
+    cv = pm("youtube", "views")
+    if bv is not None and cv is not None:
+        tiles.append({"key": "viewsGained7", "label": "Views gained, last 7 days", "value": cv - bv,
+                      "note": f"YouTube only, {_label_day(start)} to {_label_day(today)}; no 7-day history yet for Instagram or X; Facebook and Bluesky do not share views"})
+    else:
+        tiles.append({"key": "viewsGained7", "label": "Views gained, last 7 days", "value": None,
+                      "note": f"No YouTube view count saved for {_label_day(start)}"})
+    # posts published
+    pp = {}
+    vids = (yt_page or {}).get("videos")
+    if isinstance(vids, list):
+        pp["YouTube"] = sum(1 for v in vids if v.get("pub") and win_start.isoformat() <= str(v.get("pub"))[:10] <= today.isoformat())
+    if isinstance(xr, list):
+        pp["X"] = sum(1 for p in xr if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
+    if ig.get("available") and isinstance(ig.get("reels"), list):
+        pp["Instagram"] = sum(1 for p in ig["reels"] if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
+    if fb.get("available") and isinstance(fb.get("posts"), list):
+        pp["Facebook"] = sum(1 for p in fb["posts"] if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
+    if bluesky_ok and isinstance(bsky_posts, list):
+        pp["Bluesky"] = sum(1 for p in bsky_posts if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
+    missing = [n for n in ["YouTube", "X", "Instagram", "Facebook", "Bluesky"] if n not in pp]
+    note = f"Published {rng}: " + ", ".join(f"{n} {v}" for n, v in pp.items())
+    if missing:
+        note += "; no data from " + ", ".join(missing)
+    tiles.append({"key": "postsPublished7", "label": "Posts published, last 7 days",
+                  "value": sum(pp.values()) if pp else None, "note": note})
+    return {"tiles": tiles}
+
 
 def merge_history(existing_snapshots: list[dict], yt_hist_entries: list[dict], fb_ig_history: list[dict], today_snap: dict) -> list[dict]:
     by_date: dict[str, dict] = {}
@@ -616,7 +820,7 @@ def main(argv=None):
 
     prelim_history = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, {"date": TODAY})
 
-    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, prelim_history)
+    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, prelim_history, social_latest)
     facebook_platform = build_facebook(social_latest, prelim_history)
     instagram_platform = build_instagram(social_latest, prelim_history)
     x_platform, x_posts = build_x(x_data, prelim_history)
@@ -635,7 +839,7 @@ def main(argv=None):
     merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap)
 
     # Recompute metrics with final merged history (so change7/30 use full history incl. today)
-    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, merged)
+    youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, merged, social_latest)
     facebook_platform = build_facebook(social_latest, merged)
     instagram_platform = build_instagram(social_latest, merged)
     x_platform, x_posts = build_x(x_data, merged)
@@ -654,8 +858,14 @@ def main(argv=None):
     today_snap = build_today_snapshot(platforms)
     merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap)
 
+    try:
+        overview = build_overview(platforms, merged, yt_page, social_latest, x_data, bsky_posts, bluesky_platform.get("status") == "ok")
+    except Exception as e:
+        overview = {"tiles": [], "error": e.__class__.__name__}
+
     now = datetime.now(DENVER)
     stats = {
+        "overview": overview,
         "generatedAt": now.isoformat(),
         "generatedLabel": generated_label(now),
         "platforms": platforms,

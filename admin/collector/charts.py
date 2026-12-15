@@ -17,6 +17,7 @@ from typing import Any
 
 SITES = [
     {"key": "youtube", "name": "YouTube", "color": "#E89B2D"},
+    {"key": "x", "name": "X", "color": "#F2F4F7"},
     {"key": "facebook", "name": "Facebook", "color": "#5B8DEF"},
     {"key": "instagram", "name": "Instagram", "color": "#E86AA6"},
     {"key": "bluesky", "name": "Bluesky", "color": "#6EC6E8"},
@@ -477,7 +478,72 @@ def compute_bluesky_daily_likes(store: dict) -> None:
         set_metric(store, cur_date, "bluesky", "likes", delta)
 
 
-def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_used: bool, yt_api_ok: bool, offline: bool) -> dict:
+def denver_today() -> str:
+    try:
+        from zoneinfo import ZoneInfo  # type: ignore
+
+        return dt.datetime.now(ZoneInfo("America/Denver")).date().isoformat()
+    except Exception:
+        return dt.date.today().isoformat()
+
+
+def apply_x(store: dict, x_path: str, today: str, notes: list[str]) -> str | None:
+    """Record today's X snapshot (followers + per-post cumulative impressions/likes) and
+    compute day-over-day changes from consecutive daily snapshots. Never invents history."""
+    meta = store.setdefault("meta", {})
+    xmeta = meta.setdefault("x", {})
+    data = None
+    if x_path and os.path.exists(x_path):
+        try:
+            data = read_json(x_path)
+        except Exception:
+            data = None
+    if isinstance(data, dict):
+        profile = data.get("profile") or {}
+        followers = safe_int(profile.get("followers"))
+        if followers is not None:
+            xmeta.setdefault("followersByDate", {})[today] = followers
+        posts = data.get("recentPosts")
+        if isinstance(posts, list):
+            snap = {}
+            for post in posts[:100]:
+                if not isinstance(post, dict) or post.get("id") is None:
+                    continue
+                snap[str(post["id"])] = {
+                    "views": safe_int(post.get("impressions")),
+                    "likes": safe_int(post.get("likes")),
+                }
+            xmeta.setdefault("postSnapshotsByDate", {})[today] = snap
+    else:
+        notes.append("X: x-latest.json missing or unreadable this run; kept cached X values.")
+
+    for date, v in (xmeta.get("followersByDate") or {}).items():
+        if parse_date(date) and safe_int(v) is not None:
+            set_metric(store, date, "x", "subscribers", safe_int(v))
+
+    snaps = xmeta.get("postSnapshotsByDate") or {}
+    dates = sorted(d for d in snaps.keys() if parse_date(d))
+    for i in range(1, len(dates)):
+        prev, cur = snaps[dates[i - 1]] or {}, snaps[dates[i]] or {}
+        dv = dl = 0
+        for pid, now in cur.items():
+            before = prev.get(pid)
+            if not isinstance(before, dict) or not isinstance(now, dict):
+                continue  # post first seen on this day: counted from the next snapshot on
+            for metric, acc in (("views", "dv"), ("likes", "dl")):
+                a, b = safe_int(now.get(metric)), safe_int(before.get(metric))
+                if a is None or b is None:
+                    continue
+                if acc == "dv":
+                    dv += a - b
+                else:
+                    dl += a - b
+        set_metric(store, dates[i], "x", "views", dv)
+        set_metric(store, dates[i], "x", "likes", dl)
+    return dates[0] if dates else None
+
+
+def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_used: bool, yt_api_ok: bool, offline: bool, x_notes: list | None = None) -> dict:
     notes = {k: [] for k in METRICS}
     # Views
     if yt_api_ok:
@@ -529,6 +595,26 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
         notes["likes"].append("Bluesky: daily likes estimated as the change in total likes on our posts between consecutive snapshots (starts once two snapshots exist).")
     else:
         notes["likes"].append("Bluesky: daily likes will appear after two daily snapshots (no history API).")
+
+    # X
+    xmeta = (store.get("meta") or {}).get("x") or {}
+    x_snap_dates = sorted(d for d in (xmeta.get("postSnapshotsByDate") or {}).keys() if parse_date(d))
+    x_f_dates = sorted(d for d in (xmeta.get("followersByDate") or {}).keys() if parse_date(d))
+    if x_snap_dates:
+        xs = x_snap_dates[0]
+        x_flow = (f"X: data starts {xs} and comes from X's public post metrics (impressions and likes on each recent post); "
+                  "daily views and likes are the change since the previous day's snapshot, so they appear from the second day.")
+    else:
+        x_flow = "X: no X post metrics recorded yet."
+    notes["views"].append(x_flow)
+    notes["likes"].append(x_flow)
+    if x_f_dates:
+        notes["subscribers"].append(f"X: follower count from the profile, recorded daily from {x_f_dates[0]}.")
+    else:
+        notes["subscribers"].append("X: follower history not recorded yet.")
+    for n in (x_notes or []):
+        for k in notes:
+            notes[k].append(n)
     if offline:
         for k in notes:
             notes[k].append("Offline mode: no network calls were made; values come from cached history only.")
@@ -578,14 +664,16 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--analytics", default="analytics")
     ap.add_argument("--out", default="web/data/charts.json")
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--x-file", default="data/x-latest.json")
     args = ap.parse_args(argv)
 
     store = load_history(args.history)
     admin_snaps = load_admin_history(args.admin_history)
     social_snaps = load_social_history(args.analytics)
     yt_history = load_yt_history(args.analytics)
-    today = iso_today()
+    today = denver_today()
     notes_extra: list[str] = []
+    x_notes: list[str] = []
 
     yt_api_ok = False
     yt_fallback_used = False
@@ -612,11 +700,18 @@ def main(argv: list[str]) -> int:
         # still compute bluesky deltas from any cached totals
         compute_bluesky_daily_likes(store)
 
+    x_path = args.x_file
+    if not os.path.exists(x_path):
+        alt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "x-latest.json")
+        if os.path.exists(alt) and args.x_file == "data/x-latest.json":
+            x_path = alt
+    apply_x(store, x_path, today, x_notes)
+
     # ensure meta timestamps
     store.setdefault("meta", {})["generatedAt"] = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     store.setdefault("meta", {})["offline"] = bool(args.offline)
 
-    notes = build_notes(store, admin_snaps, social_snaps, yt_fallback_used, yt_api_ok, args.offline)
+    notes = build_notes(store, admin_snaps, social_snaps, yt_fallback_used, yt_api_ok, args.offline, x_notes)
     # append any runtime notes
     for n in notes_extra:
         # attach to most relevant metric

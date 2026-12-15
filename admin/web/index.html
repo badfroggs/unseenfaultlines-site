@@ -56,6 +56,7 @@
             <p class="summary-note">Videos and posts across all five platforms</p>
           </div>
         </div>
+        <div class="summary-strip summary-strip-more" id="summaryExtra"></div>
       </section>
 
       <section class="section" aria-labelledby="platforms-heading">
@@ -67,6 +68,13 @@
           <p class="section-note">A quick look at each platform. Missing numbers are shown honestly.</p>
         </div>
         <div id="platformGrid" class="platform-grid" aria-live="polite"></div>
+        <div class="panel traffic-panel" id="trafficPanel" hidden>
+          <div class="panel-head traffic-panel-head">
+            <h3>Traffic sources</h3>
+            <p class="panel-sub" id="trafficPanelSub">Where views came from.</p>
+          </div>
+          <div class="traffic-blocks" id="trafficBlocks"></div>
+        </div>
       </section>
 
       <section class="section" aria-labelledby="growth-heading">
@@ -101,8 +109,11 @@
           <div>
             <p class="section-kicker">Deep dive</p>
             <h2 id="charts-heading">Charts</h2>
-            <p class="section-note">Views, subscribers, and likes by platform. Gaps mean no data. Daily shows the last 90 days and Weekly the last 52 weeks; Monthly and Yearly show all history. Daily shows the last 90 days and Weekly the last 52 weeks; Monthly and Yearly show all history.</p>
+            <p class="section-note">Views, subscribers, and likes by platform. Gaps mean no data. Daily shows the last 90 days and Weekly the last 52 weeks; Monthly and Yearly show all history.</p>
           </div>
+        </div>
+        <div class="chart-filter-bar" aria-label="Chart time range filter">
+          <span class="chart-filter-label">Filter:</span>
           <div class="bucket-toggle" role="group" aria-label="Time grouping">
             <button type="button" class="bucket-btn is-active" data-bucket="daily" aria-pressed="true">Daily</button>
             <button type="button" class="bucket-btn" data-bucket="weekly" aria-pressed="false">Weekly</button>

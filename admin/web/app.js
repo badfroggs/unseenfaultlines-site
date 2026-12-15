@@ -34,6 +34,20 @@
   function setText(id, t) { var el = $(id); if (el) el.textContent = t; }
   function showError() { var el = $('dataError'); if (el) el.hidden = false; }
 
+  function renderOverviewExtra(data) {
+    var host = $('summaryExtra');
+    if (!host) return;
+    var tiles = safeArr(safeObj(data.overview).tiles);
+    host.innerHTML = tiles.map(function (t) {
+      var muted = t.text != null;
+      var val = muted ? esc(t.text) : (isNum(t.value) ? esc(fmtNum(t.value)) : '—');
+      return '<div class="summary-card"><p class="summary-label">' + esc(t.label) + '</p>' +
+        '<p class="summary-value' + (muted ? ' summary-value-muted' : '') + '">' + val + '</p>' +
+        '<p class="summary-note">' + esc(t.note || '') + '</p></div>';
+    }).join('');
+    host.hidden = !tiles.length;
+  }
+
   function renderSummary(data) {
     var platforms = safeObj(data.platforms), total = 0, has = false, ytViews = null;
     PLATFORM_ORDER.forEach(function (key) {
@@ -87,11 +101,6 @@
         });
       }
       html += '</div>';
-      if (key === 'youtube' && safeArr(extras.trafficSources).length) {
-        html += '<div class="extras"><p class="extras-title">Traffic sources</p><ul class="extras-list">';
-        safeArr(extras.trafficSources).forEach(function (t) { if (t) html += '<li><span>' + esc(t.label || 'Source') + '</span><span class="ex-val">' + (isNum(t.views) ? esc(fmtNum(t.views)) : '—') + '</span></li>'; });
-        html += '</ul></div>';
-      }
       if (note) html += '<p class="card-note">' + esc(note) + '</p>';
       if (isConnect && connectMap[key] && connectMap[key].length) {
         html += '<ul class="connect-steps">'; connectMap[key].forEach(function (s) { html += '<li>' + esc(s) + '</li>'; }); html += '</ul>';
@@ -228,9 +237,66 @@
     tbody.innerHTML=html;
   }
 
+  function renderTrafficSources(data) {
+    var panel = $('trafficPanel'); if (!panel) return;
+    var platforms = safeObj(data.platforms);
+    var blocks = [];
+
+    function addBlock(siteName, items, range) {
+      var total = 0;
+      safeArr(items).forEach(function (s) { if (s && isNum(s.views)) total += s.views; });
+      var rows = '';
+      safeArr(items).forEach(function (s) {
+        if (!s) return;
+        var label = s.label || 'Source';
+        var val = isNum(s.views) ? s.views : null;
+        var pct = (isNum(val) && total > 0) ? (val / total * 100) : null;
+        var pctText = pct != null ? pct.toFixed(1) + '%' : '?';
+        var barW = pct != null ? Math.max(0, Math.min(100, pct)) : 0;
+        rows += '<li class="traffic-row">'
+          + '<div class="traffic-row-main"><span class="traffic-label">' + esc(label) + '</span>'
+          + '<span class="traffic-metrics"><span class="traffic-views">' + (isNum(val) ? esc(fmtNum(val)) : '?') + ' views</span>'
+          + '<span class="traffic-pct">' + esc(pctText) + '</span></span></div>'
+          + '<div class="traffic-bar" aria-hidden="true"><span class="traffic-bar-fill" style="width:' + barW.toFixed(1) + '%"></span></div>'
+          + '</li>';
+      });
+      if (rows) blocks.push({ siteName: siteName, range: range || '', rows: rows });
+    }
+
+    var yt = safeObj(platforms.youtube);
+    var ytExtras = safeObj(yt.extras);
+    addBlock('YouTube', safeArr(ytExtras.trafficSources), ytExtras.trafficRange || '');
+
+    var ig = safeObj(platforms.instagram);
+    var igExtras = safeObj(ig.extras);
+    var breakdowns = safeArr(igExtras.breakdowns);
+    if (breakdowns.length) {
+      var b = safeObj(breakdowns[0]);
+      var parts = safeArr(b.parts).map(function (p) { return { label: p.label, views: p.value }; }).filter(function (p) { return p.label; });
+      addBlock('Instagram', parts, igExtras.breakdownRange || 'Instagram: last 28 days');
+    }
+
+    if (!blocks.length) { panel.hidden = true; return; }
+    panel.hidden = false;
+    var sub = $('trafficPanelSub');
+    var ranges = [];
+    blocks.forEach(function (b) { if (b.range) ranges.push(b.range); });
+    if (sub) sub.textContent = ranges.length ? ranges.join(' · ') : 'Where views came from.';
+    var container = $('trafficBlocks');
+    if (!container) return;
+    var html = '';
+    blocks.forEach(function (b) {
+      html += '<div class="traffic-block">'
+        + '<p class="traffic-site">' + esc(b.siteName) + '</p>'
+        + '<ul class="traffic-list">' + b.rows + '</ul>'
+        + '</div>';
+    });
+    container.innerHTML = html;
+  }
+
   function renderAll(data){
     state.data=data; setText('generatedLabel', data.generatedLabel || (data.generatedAt ? fmtDate(data.generatedAt) : 'not available'));
-    renderSummary(data); renderPlatforms(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data);
+    renderSummary(data); renderOverviewExtra(data); renderPlatforms(data); renderTrafficSources(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data);
   }
   function init(){
     bindFilters(); bindTableSort();
