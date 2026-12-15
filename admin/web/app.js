@@ -307,8 +307,47 @@
     state.data=data; setText('generatedLabel', data.generatedLabel || (data.generatedAt ? fmtDate(data.generatedAt) : 'not available'));
     renderSummary(data); renderOverviewExtra(data); renderPlatforms(data); renderTrafficSources(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data);
   }
+  var REC_URL = './data/recommendations.json';
+  function renderRecommendation(data){
+    var section = $('aiNote');
+    var textEl = $('aiNoteText');
+    var metaEl = $('aiNoteMeta');
+    var linkEl = $('aiNoteLink');
+    if (!section || !textEl) return;
+    var note = safeObj(data);
+    var text = typeof note.text === 'string' ? note.text.trim() : '';
+    if (!text) { section.hidden = true; return; }
+    textEl.textContent = text; // textContent only (no innerHTML of data)
+    var from = typeof note.from === 'string' ? note.from.trim() : '';
+    var date = typeof note.date === 'string' ? note.date.trim() : '';
+    var dm = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dm) date = MONTHS[+dm[2]-1] + ' ' + (+dm[3]) + ', ' + dm[1];
+    var meta = [from, date].filter(Boolean).join(' · ');
+    if (metaEl) { metaEl.textContent = meta; metaEl.hidden = !meta; }
+    if (linkEl) {
+      var link = typeof note.link === 'string' ? note.link.trim() : '';
+      if (link && /^https?:\/\//i.test(link)) {
+        var label = (typeof note.label === 'string' && note.label.trim()) ? note.label.trim() : 'Read more';
+        linkEl.textContent = label;
+        linkEl.setAttribute('href', link);
+        linkEl.hidden = false;
+      } else {
+        linkEl.removeAttribute('href');
+        linkEl.hidden = true;
+      }
+    }
+    section.hidden = false;
+  }
+  function loadRecommendation(){
+    return fetch(REC_URL, { cache: 'no-store' })
+      .then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); })
+      .then(function(data){ renderRecommendation(safeObj(data)); })
+      .catch(function(err){ console.warn('Recommendation note not shown:', err); var section = $('aiNote'); if (section) section.hidden = true; });
+  }
+
   function init(){
     bindFilters(); bindTableSort();
+    loadRecommendation(); // separate fetch; failure must not trigger the page error
     fetch(DATA_URL, { cache: 'no-store' })
       .then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); })
       .then(function(data){ renderAll(safeObj(data)); })

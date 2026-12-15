@@ -10,5 +10,8 @@ if [ "${1:-}" = "--yt" ]; then "$PY" "$A/yt_snapshot.py"; fi
 python3 collector/collect.py --analytics "$A" --x-file data/x-latest.json --out web/data/stats.json --history data/history.json
 # Chart history (Views / Subscribers / Likes per day per site): appends today, backfills from the APIs, never duplicates dates
 "$PY" collector/charts.py --history data/chart-history.json --admin-history data/history.json --analytics "$A" --out web/data/charts.json
+# AI team recommendation note (committed source -> served copy)
+mkdir -p web/data
+cp recommendations.json web/data/recommendations.json
 echo "Done. Preview: cd admin/web && python3 -m http.server 8765"
 # Go live (later, after Butch approves): npx wrangler pages deploy web --project-name uf-admin   (needs the Cloudflare token + Access set up first)

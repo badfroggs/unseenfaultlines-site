@@ -244,6 +244,56 @@ a.site-switch-seg:focus-visible {
   max-width: 720px;
 }
 
+/* AI team recommendation note */
+.ai-note[hidden] { display: none !important; }
+.ai-note { margin-bottom: 24px; }
+.ai-note-card {
+  padding: 18px 22px;
+  border-left: 3px solid var(--amber);
+}
+.ai-note-eyebrow { margin-bottom: 10px; }
+.ai-note-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px);
+  white-space: nowrap;
+  border: 0;
+}
+.ai-note-text {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.7;
+  color: var(--text);
+  max-width: 980px;
+  overflow-wrap: break-word;
+}
+.ai-note-meta {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.ai-note-meta[hidden],
+.ai-note-link[hidden] { display: none !important; }
+.ai-note-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--amber);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(232, 155, 45, 0.35);
+}
+.ai-note-link:hover { color: #f0b45a; border-bottom-color: rgba(240, 180, 90, 0.7); }
+.ai-note-link:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+@media (max-width: 520px) {
+  .ai-note-card { padding: 16px 16px; }
+  .ai-note-text { font-size: 0.92rem; line-height: 1.65; }
+}
+
 /* Summary strip */
 .summary-strip {
   display: grid;
