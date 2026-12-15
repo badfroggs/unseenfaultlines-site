@@ -2052,6 +2052,7 @@ def main(argv=None):
     period_range_totals, _ = safe_load(
         history_path.parent / "period-range-totals.json", "period-range-totals.json")
     yt_shares, _ = safe_load(history_path.parent / "yt-shares.json", "yt-shares.json")
+    web_analytics, _ = safe_load(history_path.parent / "web-analytics.json", "web-analytics.json")
 
     yt_page, _ = safe_load(analytics_dir / "yt-page-data.json", "yt-page-data.json")
     yt_history, _ = safe_load(analytics_dir / "yt-history.json", "yt-history.json")
@@ -2168,6 +2169,11 @@ def main(argv=None):
         if isinstance(p, dict):
             p.pop("_fbViewsError", None)
 
+    website = {"available": False}
+    if isinstance(web_analytics, dict) and web_analytics:
+        website = dict(web_analytics)
+        website["available"] = True
+
     now = datetime.now(DENVER)
     stats = {
         "overview": overview,
@@ -2175,6 +2181,7 @@ def main(argv=None):
         "generatedAt": now.isoformat(),
         "generatedLabel": generated_label(now),
         "platforms": platforms,
+        "website": website,
         "episodes": episodes,
         "upcoming": upcoming,
         "history": merged,
