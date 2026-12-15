@@ -1025,6 +1025,9 @@ th.sortable.sorted { color: var(--amber); }
 .sched-table .sd-wd { color: var(--muted); font-weight: 500; }
 .sched-table .c-plat { width: 40px; text-align: center; padding-left: 2px; padding-right: 2px; }
 .sched-table .upcoming-title { margin: 0; }
+.sched-platform-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); vertical-align: middle; }
+.sched-platform-icon svg { display: block; width: 16px; height: 16px; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(1px, 1px, 1px, 1px); white-space: nowrap; border: 0; }
 .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: middle; }
 .st-backlog   { background: #FFE14D; box-shadow: 0 0 4px #FFE14D, 0 0 10px rgba(255,225,77,.75); }
 .st-progress  { background: #FF9A2E; box-shadow: 0 0 4px #FF9A2E, 0 0 10px rgba(255,154,46,.75); }

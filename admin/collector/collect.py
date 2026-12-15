@@ -1364,7 +1364,7 @@ def _parse_iso(s):
 
 
 def build_schedule_status(upcoming: list, analytics_dir: Path, social_latest, x_data) -> list:
-    """Attach videoId + platforms{yt,fb,x,ig} to each upcoming item, using only real records."""
+    """Attach videoId + platforms{yt,fb,x,ig,tt,ru} to each upcoming item, using only real records."""
     uf_root = Path(analytics_dir).parent
     state = uf_root / "automation" / "state"
     now = datetime.now(timezone.utc)
@@ -1407,7 +1407,7 @@ def build_schedule_status(upcoming: list, analytics_dir: Path, social_latest, x_
         it = dict(it)
         vid = up_by_title.get(_norm_title(it.get("title")))
         it["videoId"] = vid
-        plats = {"yt": "nodata", "fb": "nodata", "x": "nodata", "ig": "nodata"}
+        plats = {"yt": "nodata", "fb": "nodata", "x": "nodata", "ig": "nodata", "tt": "nodata", "ru": "nodata"}
         src = {}
 
         # YouTube: live check file (Data API) first, else the upcoming list status.
