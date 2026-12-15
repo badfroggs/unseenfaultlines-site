@@ -1145,7 +1145,7 @@ main .section { scroll-margin-top: calc(var(--uf-filter-h, 64px) + 12px); }
 .back-to-top:hover, .back-to-top:focus-visible { background: var(--amber); color: #0c1930; }
 @media (max-width: 480px) { .back-to-top { left: 12px; bottom: 12px; padding: 8px 12px; } }
 
-/* Binder-style tabs for section jump links and header page links */
+/* Binder-style tabs for section jump links */
 .section-nav {
   align-items: flex-end; gap: 4px;
   padding: 14px 0 0; margin-bottom: 28px;
@@ -1162,18 +1162,9 @@ main .section { scroll-margin-top: calc(var(--uf-filter-h, 64px) + 12px); }
   border-color: var(--amber); border-bottom-color: var(--amber);
   color: var(--amber); background: #12233f;
 }
-.header-actions .header-nav-link {
-  align-self: flex-end; min-height: 0;
-  padding: 8px 14px; margin-bottom: -1px;
-  border: 1px solid #2a4468; border-bottom-color: transparent;
-  border-radius: 6px 6px 0 0; background: #0c1930;
-}
-.header-actions .header-nav-link:hover, .header-actions .header-nav-link:focus-visible { border-color: var(--amber); color: var(--amber); }
-.header-actions .header-nav-link.is-active {
-  color: var(--amber); border-color: var(--amber); border-bottom: 2px solid var(--bg, #0A1628); background: #12233f;
-}
-.header-actions { align-items: flex-end; gap: 6px; }
-.header-actions .site-switch, .header-actions .logout-btn { align-self: center; margin-left: 6px; }
+/* Header Social / Website / Recommendations stay plain text links (Butch, Dec 15 1:16 PM). */
+.header-actions { align-items: center; }
+
 /* Website tab: filter directly under header */
 .website-page main > .section:first-child { margin-top: 20px; }
 /* Room so the floating Top button never covers content */
