@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Unseen Faultlines Admin - Website</title>
+  <meta name="description" content="Private website analytics dashboard for Unseen Faultlines.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="website-page">
+  <div class="page">
+    <header class="site-header dashboard-header">
+      <div class="brand-block">
+        <p class="eyebrow">Private - Unseen Faultlines admin</p>
+        <h1 class="wordmark">UNSEEN FAULTLINES</h1>
+        <p class="subhead">Admin - website stats</p>
+      </div>
+      <div class="header-meta">
+        <div class="header-actions">
+          <a class="header-nav-link" href="index.html">Overview</a>
+          <a class="header-nav-link is-active" href="website.html" aria-current="page">Website</a>
+          <a class="header-nav-link" href="recommendations.html">Recommendations</a>
+          <nav class="site-switch" aria-label="Site">
+            <span class="site-switch-seg is-active" aria-current="true">Admin</span>
+            <a class="site-switch-seg" href="https://unseenfaultlines.com/?admin=1">Public site</a>
+          </nav>
+          <a class="logout-btn" href="/cdn-cgi/access/logout">Log out</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="chart-filter-bar" aria-label="Website period filter">
+      <span class="chart-filter-label">Period:</span>
+      <div class="bucket-toggle" role="group" aria-label="Time period">
+        <button type="button" class="bucket-btn" data-period="day" aria-pressed="false">Day</button>
+        <button type="button" class="bucket-btn" data-period="week" aria-pressed="false">Week</button>
+        <button type="button" class="bucket-btn" data-period="month" aria-pressed="false">Month</button>
+        <button type="button" class="bucket-btn" data-period="year" aria-pressed="false">Year</button>
+        <button type="button" class="bucket-btn is-active" data-period="all" aria-pressed="true">All time</button>
+      </div>
+      <span id="periodRangeLabel" class="chart-range-label">All time</span>
+    </div>
+
+    <main>
+      <section class="section" aria-labelledby="website-heading">
+        <p class="rec-back-link"><a href="index.html">&larr; Back to dashboard</a></p>
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Cloudflare Web Analytics</p>
+            <h2 id="website-heading">Website</h2>
+            <p class="section-note">unseenfaultlines.com</p>
+          </div>
+        </div>
+        <div class="summary-strip website-summary" aria-live="polite">
+          <div class="summary-card">
+            <p class="summary-label">Visits</p>
+            <p id="websiteVisits" class="summary-value summary-value-muted">Loading...</p>
+          </div>
+          <div class="summary-card">
+            <p class="summary-label">Page views</p>
+            <p id="websitePageViews" class="summary-value summary-value-muted">Loading...</p>
+          </div>
+        </div>
+        <p id="websiteCoverage" class="section-note website-covered" aria-live="polite">Loading...</p>
+        <div id="websiteNote" class="card-note card-note-more website-note">
+          <p class="website-note-short">Tracking began Dec 15, 2026. Not included in social Total views.</p>
+          <button id="websiteMoreDetails" type="button" class="more-details-btn" aria-expanded="false" aria-controls="websiteDetails">More details…</button>
+          <div id="websiteDetails" class="tile-details" role="dialog" hidden>
+            <button type="button" class="tile-details-close" aria-label="Close details">×</button>
+            <p class="tile-details-text">Source: Cloudflare Web Analytics, refreshed each morning. Days are counted in Mountain Time. Visits are Cloudflare's count of visits to the site. Page views count page loads, so one visit can include multiple page views. No data is shown before tracking began.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-label="Daily website traffic">
+        <article class="panel chart-panel chart-panel-wide">
+          <div class="panel-head">
+            <h3>Daily visits and page views</h3>
+            <p class="panel-sub">One point per Mountain Time day. Gaps mean no data.</p>
+          </div>
+          <div class="chart-box">
+            <canvas id="websiteDailyChart" aria-label="Daily visits and page views line chart" role="img" hidden></canvas>
+            <div class="chart-empty chart-box-empty">Loading...</div>
+          </div>
+        </article>
+      </section>
+
+      <section class="section" aria-labelledby="website-breakdowns-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Selected period</p>
+            <h2 id="website-breakdowns-heading">Content and audience</h2>
+          </div>
+        </div>
+        <div class="website-lists">
+          <article class="panel website-list-block">
+            <div class="panel-head"><h3>Top pages</h3><p class="panel-sub">Page views for the selected period</p></div>
+            <div id="websiteTopPages" class="website-list-content" aria-live="polite"><p class="website-empty">Loading...</p></div>
+          </article>
+          <article class="panel website-list-block">
+            <div class="panel-head"><h3>Top referrers</h3><p class="panel-sub">Page views for the selected period</p></div>
+            <div id="websiteReferrers" class="website-list-content" aria-live="polite"><p class="website-empty">Loading...</p></div>
+          </article>
+          <article class="panel website-list-block">
+            <div class="panel-head"><h3>Countries</h3><p class="panel-sub">Page views for the selected period</p></div>
+            <div id="websiteCountries" class="website-list-content" aria-live="polite"><p class="website-empty">Loading...</p></div>
+          </article>
+          <article class="panel website-list-block">
+            <div class="panel-head"><h3>Devices</h3><p class="panel-sub">Page views for the selected period</p></div>
+            <div id="websiteDevices" class="website-list-content" aria-live="polite"><p class="website-empty">Loading...</p></div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <div id="dataError" class="data-error" role="alert" aria-live="assertive" hidden>
+      <div class="data-error-inner">
+        <p class="data-error-title">Could not load the stats file</p>
+        <p class="data-error-msg">This page looks for <code>data/stats.json</code> next to this file. If you opened this page directly, try running a simple local server in this folder and opening it in your browser.</p>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>Website numbers are real Cloudflare Web Analytics totals and stay separate from social totals.</p>
+    </footer>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="website.js"></script>
+  <button type="button" class="back-to-top" id="backToTop" aria-label="Back to top" hidden>&uarr; Top</button>
+<script>
+  (function () {
+    var b = document.getElementById('backToTop');
+    if (!b) return;
+    function upd() { b.hidden = (window.scrollY || document.documentElement.scrollTop) < 400; }
+    b.addEventListener('click', function () {
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+    window.addEventListener('scroll', upd, { passive: true });
+    upd();
+  })();
+</script>
+</body>
+</html>

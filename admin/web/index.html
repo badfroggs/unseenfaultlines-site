@@ -26,6 +26,7 @@
         <p class="updated">Updated <span id="generatedLabel" class="updated-value">loading...</span></p>
         <p class="refresh-note">Refresh this page to check for new numbers.</p>
         <div class="header-actions">
+          <a class="header-nav-link" href="website.html">Website</a>
           <a class="header-nav-link" href="recommendations.html">Recommendations</a>
           <nav class="site-switch" aria-label="Site">
             <span class="site-switch-seg is-active" aria-current="true">Admin</span>
@@ -48,6 +49,18 @@
       <span id="periodRangeLabel" class="chart-range-label">All time</span>
     </div>
 
+    <nav class="section-nav" aria-label="Jump to section">
+      <span class="section-nav-label">Jump to:</span>
+      <a class="section-nav-link" href="#all-platforms">All platforms</a>
+      <a class="section-nav-link" href="#platform-cards">Platform cards</a>
+      <a class="section-nav-link" href="#growth">Growth</a>
+      <a class="section-nav-link" href="#charts">Charts</a>
+      <a class="section-nav-link" href="#episodes">Episodes and Shorts</a>
+      <a class="section-nav-link" href="#coming-up">Coming up</a>
+      <a class="section-nav-link" href="#recent-posts">X and Bluesky recent posts</a>
+      <a class="section-nav-link" href="#platform-videos">TikTok and Rumble videos</a>
+    </nav>
+
     <main>
       <section class="ai-note" id="aiNote" hidden aria-labelledby="ai-note-heading">
         <div class="panel ai-note-card">
@@ -60,7 +73,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="summary-heading">
+      <section class="section" id="all-platforms" aria-labelledby="summary-heading">
         <div class="section-head">
           <div>
             <p class="section-kicker">Overview</p>
@@ -70,7 +83,7 @@
         <div class="summary-strip" id="summaryStrip" aria-live="polite"></div>
       </section>
 
-      <section class="section" aria-labelledby="platforms-heading">
+      <section class="section" id="platform-cards" aria-labelledby="platforms-heading">
         <div class="section-head">
           <div>
             <p class="section-kicker">Platforms</p>
@@ -79,7 +92,6 @@
           <p class="section-note">A quick look at each platform. Missing numbers are shown honestly.</p>
         </div>
         <div id="platformGrid" class="platform-grid" aria-live="polite"></div>
-        <div id="websiteCardSlot" class="website-card-slot" aria-live="polite"></div>
         <div class="panel traffic-panel" id="trafficPanel" hidden>
           <div class="panel-head traffic-panel-head">
             <h3>Traffic sources</h3>
@@ -89,7 +101,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="growth-heading">
+      <section class="section" id="growth" aria-labelledby="growth-heading">
         <div class="section-head">
           <div>
             <p class="section-kicker">Trends</p>
@@ -116,7 +128,7 @@
         </div>
       </section>
 
-      <section class="section charts-section" aria-labelledby="charts-heading">
+      <section class="section charts-section" id="charts" aria-labelledby="charts-heading">
         <div class="section-head section-head-row charts-head">
           <div>
             <p class="section-kicker">Deep dive</p>
@@ -177,7 +189,7 @@
       </section>
 
 
-      <section class="section" aria-labelledby="episodes-heading">
+      <section class="section" id="episodes" aria-labelledby="episodes-heading">
         <div class="section-head section-head-row">
           <div>
             <p class="section-kicker">YouTube</p>
@@ -214,7 +226,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="upcoming-heading">
+      <section class="section" id="coming-up" aria-labelledby="upcoming-heading">
         <div class="section-head">
           <div>
             <p class="section-kicker">Planning</p>
@@ -228,7 +240,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="posts-heading">
+      <section class="section" id="recent-posts" aria-labelledby="posts-heading">
         <div class="section-head">
           <div>
             <p class="section-kicker">Social posts</p>
@@ -284,7 +296,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="platform-videos-heading">
+      <section class="section" id="platform-videos" aria-labelledby="platform-videos-heading">
         <div class="section-head">
           <div>
             <p class="section-kicker">Social videos</p>
@@ -310,5 +322,19 @@
   <script src="vendor/chart.umd.min.js"></script>
   <script src="app.js"></script>
   <script src="charts.js"></script>
+  <button type="button" class="back-to-top" id="backToTop" aria-label="Back to top" hidden>&uarr; Top</button>
+<script>
+  (function () {
+    var b = document.getElementById('backToTop');
+    if (!b) return;
+    function upd() { b.hidden = (window.scrollY || document.documentElement.scrollTop) < 400; }
+    b.addEventListener('click', function () {
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+    window.addEventListener('scroll', upd, { passive: true });
+    upd();
+  })();
+</script>
 </body>
 </html>

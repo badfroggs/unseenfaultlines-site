@@ -601,86 +601,6 @@
     host.innerHTML = html;
   }
 
-  function renderWebsiteCard(data) {
-    var host = $('websiteCardSlot'); if (!host) return;
-    var website = safeObj(data.website);
-    var periods = safeObj(website.periods);
-    var period = safeObj(periods[state.period]);
-    var range = selectedRange(data);
-    var trackingStart = '2026-12-15';
-    var rangeEnd = range.end || null;
-    var unavailable = !website.available || !period || period.hasData !== true || (rangeEnd && rangeEnd < trackingStart);
-    var actualStart = typeof period.start === 'string' ? period.start : null;
-    var actualEnd = typeof period.end === 'string' ? period.end : null;
-    var requestedStart = range.start || trackingStart;
-    var clamped = !!(actualStart && requestedStart && actualStart > requestedStart);
-
-    var title = 'Website';
-    var subtitle = 'unseenfaultlines.com';
-    var noteShort = 'Website traffic only, not included in Total views. Tracking began Dec 15, 2026.';
-    var noteDetail = 'Website traffic only, not included in Total views. Tracking began Dec 15, 2026. Source: Cloudflare Web Analytics, refreshed each morning. Days are counted in Mountain Time. No data before tracking began.';
-
-    var html = '<article class="platform-card website-card">';
-    html += '<div class="card-top"><div class="card-title">';
-    html += '<h3 class="platform-name">' + esc(title) + '</h3>';
-    html += '<p class="platform-handle">' + esc(subtitle) + '</p>';
-    html += '</div>' + (website.available ? statusPill(unavailable ? 'partial' : 'ok').replace('>Partial<', '>No data yet<') : '') + '</div>';
-
-    if (unavailable) {
-      html += '<div class="metrics">';
-      html += '<div class="metric"><span class="metric-label">Visits</span><span class="metric-value is-null">No data</span></div>';
-      html += '<div class="metric"><span class="metric-label">Page views</span><span class="metric-value is-null">No data</span></div>';
-      html += '</div>';
-    }
-    if (unavailable) {
-      html += '<div class="website-lists">';
-      html += '<div class="website-list-block"><p class="extras-title">Top pages</p><p class="website-empty">No data</p></div>';
-      html += '<div class="website-list-block"><p class="extras-title">Top referrers</p><p class="website-empty">No data</p></div>';
-      html += '</div>';
-    } else {
-      var visits = isNum(period.visits) ? period.visits : null;
-      var pageViews = isNum(period.pageViews) ? period.pageViews : null;
-      html += '<div class="metrics">';
-      html += '<div class="metric"><span class="metric-label">Visits</span><span class="metric-value' + (visits === null ? ' is-null' : '') + '" title="' + esc(visits === null ? 'No data' : fmtNumFull(visits)) + '">' + (visits === null ? 'No data' : esc(fmtNum(visits))) + '</span></div>';
-      html += '<div class="metric"><span class="metric-label">Page views</span><span class="metric-value' + (pageViews === null ? ' is-null' : '') + '" title="' + esc(pageViews === null ? 'No data' : fmtNumFull(pageViews)) + '">' + (pageViews === null ? 'No data' : esc(fmtNum(pageViews))) + '</span></div>';
-      html += '</div>';
-
-      if (clamped && actualStart && actualEnd) {
-        html += '<p class="card-note website-covered">Covers ' + esc(fmtDate(actualStart)) + ' – ' + esc(fmtDate(actualEnd)) + '.</p>';
-      } else if (actualStart && actualEnd) {
-        html += '<p class="card-note website-covered">Covers ' + esc(fmtDate(actualStart)) + ' – ' + esc(fmtDate(actualEnd)) + '.</p>';
-      }
-
-      function renderRankedList(items, labelKey, labelName, emptyLabel) {
-        var rows = '';
-        var list = safeArr(items).slice(0, 5);
-        if (!list.length) {
-          return '<div class="website-list-block"><p class="extras-title">' + esc(labelName) + '</p><p class="website-empty">' + esc(emptyLabel) + '</p></div>';
-        }
-        list.forEach(function (item) {
-          var it = safeObj(item);
-          var label = it[labelKey];
-          var views = isNum(it.pageViews) ? it.pageViews : null;
-          rows += '<li><span class="website-list-label" title="' + esc(label == null ? '' : String(label)) + '">' + esc(label == null ? '' : String(label)) + '</span>' +
-            '<span class="ex-val">' + (views === null ? 'No data' : esc(fmtNum(views))) + '</span></li>';
-        });
-        return '<div class="website-list-block"><p class="extras-title">' + esc(labelName) + '</p><ul class="extras-list website-list">' + rows + '</ul></div>';
-      }
-
-      html += '<div class="website-lists">';
-      html += renderRankedList(period.topPages, 'path', 'Top pages', 'No data');
-      html += renderRankedList(period.referrers, 'host', 'Top referrers', 'No data');
-      html += '</div>';
-    }
-
-    html += '<div class="card-note card-note-more"><p class="website-note-short">' + esc(noteShort) + '</p>' +
-      '<button type="button" class="more-details-btn" aria-expanded="false">More details…</button>' +
-      '<div class="tile-details" role="dialog" hidden><button type="button" class="tile-details-close" aria-label="Close details">×</button>' +
-      '<p class="tile-details-text">' + esc(noteDetail) + '</p></div></div>';
-    html += '</article>';
-    host.innerHTML = html;
-  }
-
   function updatePeriodControls(data) {
     var range = selectedRange(data || {});
     document.querySelectorAll('.bucket-btn[data-period]').forEach(function (btn) {
@@ -705,7 +625,6 @@
     updatePeriodControls(data);
     renderOverview(data);
     renderPlatforms(data);
-    renderWebsiteCard(data);
     renderTrafficSources(data);
     renderCharts(data);
     renderEpisodes();
@@ -810,4 +729,15 @@
       });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+
+  // Section jump links: keep the sticky period bar from covering the target heading.
+  (function () {
+    function setFilterHeight() {
+      var bar = document.querySelector('.chart-filter-bar');
+      if (bar) document.documentElement.style.setProperty('--uf-filter-h', Math.ceil(bar.getBoundingClientRect().height) + 'px');
+    }
+    setFilterHeight();
+    window.addEventListener('resize', setFilterHeight);
+    window.addEventListener('load', setFilterHeight);
+  })();
 })();

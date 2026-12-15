@@ -133,7 +133,7 @@ query($accountTag: String!, $siteTag: String!, $datetime_geq: Time!, $datetime_l
 
 
 def fetch_dimension(token: str, dim: str, start_utc: dt.datetime, end_utc: dt.datetime) -> list[dict]:
-    # dim is requestPath or refererHost
+    # dim is requestPath, refererHost, countryName, or deviceType
     query = f"""
 query($accountTag: String!, $siteTag: String!, $datetime_geq: Time!, $datetime_lt: Time!, $limit: Int!) {{
   viewer {{
@@ -164,6 +164,29 @@ query($accountTag: String!, $siteTag: String!, $datetime_geq: Time!, $datetime_l
         return []
     groups = (accounts[0] or {}).get("rumPageloadEventsAdaptiveGroups") or []
     return groups if isinstance(groups, list) else []
+
+
+def fetch_named_dimension(token: str, dim: str, start_utc: dt.datetime, end_utc: dt.datetime) -> list[dict]:
+    """Return a page-view breakdown, or no breakdown if its query fails."""
+    try:
+        rows = fetch_dimension(token, dim, start_utc, end_utc)
+    except Exception:
+        return []
+    items = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        dims = row.get("dimensions") or {}
+        raw_name = dims.get(dim)
+        if raw_name is None:
+            continue
+        name = str(raw_name).strip()
+        count = row.get("count")
+        if not name or not isinstance(count, (int, float)) or isinstance(count, bool):
+            continue
+        items.append({"name": name, "pageViews": int(count)})
+    items.sort(key=lambda x: x["pageViews"], reverse=True)
+    return items[:10]
 
 
 def bucket_days(hourly_groups: list[dict]) -> dict[str, dict[str, int]]:
@@ -232,6 +255,8 @@ def build_period(token: str, name: str, start_day: dt.date, end_day: dt.date, ho
             "visits": None,
             "topPages": [],
             "referrers": [],
+            "countries": [],
+            "devices": [],
             "hasData": False,
         }
 
@@ -249,6 +274,8 @@ def build_period(token: str, name: str, start_day: dt.date, end_day: dt.date, ho
             "visits": None,
             "topPages": [],
             "referrers": [],
+            "countries": [],
+            "devices": [],
             "hasData": False,
         }
 
@@ -268,7 +295,7 @@ def build_period(token: str, name: str, start_day: dt.date, end_day: dt.date, ho
                 continue
             top_pages.append({"path": path, "pageViews": int(count)})
         top_pages.sort(key=lambda x: x["pageViews"], reverse=True)
-        top_pages = top_pages[:5]
+        top_pages = top_pages[:10]
     except Exception:
         # If dimension query fails, keep period totals but no breakdown.
         top_pages = []
@@ -292,9 +319,12 @@ def build_period(token: str, name: str, start_day: dt.date, end_day: dt.date, ho
                 continue
             referrers.append({"host": host, "pageViews": int(count)})
         referrers.sort(key=lambda x: x["pageViews"], reverse=True)
-        referrers = referrers[:5]
+        referrers = referrers[:10]
     except Exception:
         referrers = []
+
+    countries = fetch_named_dimension(token, "countryName", start_utc, end_excl_utc)
+    devices = fetch_named_dimension(token, "deviceType", start_utc, end_excl_utc)
 
     return {
         "start": clamped_start.isoformat(),
@@ -303,6 +333,8 @@ def build_period(token: str, name: str, start_day: dt.date, end_day: dt.date, ho
         "visits": int(visits) if saw else None,
         "topPages": top_pages,
         "referrers": referrers,
+        "countries": countries,
+        "devices": devices,
         "hasData": bool(saw),
     }
 
