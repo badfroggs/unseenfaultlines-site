@@ -1087,3 +1087,7 @@ th.sortable.sorted { color: var(--amber); }
   font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 4px;
 }
 .tile-details-close:hover { color: var(--amber); }
+.platform-card { position: relative; }
+.card-note-more { position: relative; }
+.card-note-more .more-details-btn { margin-top: 0; }
+.card-note-more .tile-details { top: calc(100% + 6px); }

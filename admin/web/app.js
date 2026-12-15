@@ -121,6 +121,30 @@
   function closeAllTileDetails(except) {
     overviewCards.forEach(function (c) { if (c !== except) closeTileDetails(c); });
   }
+  function bindCardDetails() {
+    var grid = $('platformGrid');
+    if (!grid || grid._ufDetailsBound) return;
+    grid._ufDetailsBound = true;
+    function closeAll(except) {
+      grid.querySelectorAll('.card-note-more').forEach(function (w) {
+        if (w === except) return;
+        w.querySelector('.tile-details').hidden = true;
+        w.querySelector('.more-details-btn').setAttribute('aria-expanded', 'false');
+      });
+    }
+    grid.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.card-note-more .more-details-btn, .card-note-more .tile-details-close') : null;
+      if (!btn) return;
+      var wrap = btn.closest('.card-note-more'), panel = wrap.querySelector('.tile-details'), toggle = wrap.querySelector('.more-details-btn');
+      var open = panel.hidden;
+      closeAll(wrap);
+      if (btn.classList.contains('tile-details-close')) open = false;
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('.card-note-more'))) closeAll(null); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
+  }
   function bindTileDetails() {
     var host = $('summaryStrip');
     if (!host || host._ufDetailsBound) return;
@@ -220,7 +244,10 @@
         });
       }
       html += '</div>';
-      if (note) html += '<p class="card-note">' + esc(note) + '</p>';
+      if (note && note.length > 100) {
+        html += '<div class="card-note card-note-more"><button type="button" class="more-details-btn" aria-expanded="false">More details…</button>' +
+          '<div class="tile-details" role="dialog" hidden><button type="button" class="tile-details-close" aria-label="Close details">×</button><p class="tile-details-text">' + esc(note) + '</p></div></div>';
+      } else if (note) html += '<p class="card-note">' + esc(note) + '</p>';
       if (isConnect && connectMap[key] && connectMap[key].length) {
         html += '<ul class="connect-steps">'; connectMap[key].forEach(function (s) { html += '<li>' + esc(s) + '</li>'; }); html += '</ul>';
       }
@@ -610,7 +637,7 @@
   }
 
   function init(){
-    bindPeriodFilter(); bindTileDetails(); bindFilters(); bindTableSort();
+    bindPeriodFilter(); bindTileDetails(); bindCardDetails(); bindFilters(); bindTableSort();
     loadRecommendation(); // separate fetch; failure must not trigger the page error
     fetch(DATA_URL, { cache: 'no-store' })
       .then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); })
