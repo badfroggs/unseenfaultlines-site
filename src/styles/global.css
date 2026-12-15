@@ -911,53 +911,29 @@ details.transcript summary:hover { color: var(--amber); }
 .resource-docs details ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
 .episode-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 
-/* Channel banner behind the "All episodes" page header (Butch, Dec 14 2026; fixed 12:51 PM).
-   Desktop/tablet: the banner is enlarged and shifted so its logo + lettering sit on the RIGHT side,
-   while the heading block stays on the left over a solid navy left-to-right gradient.
-   Mobile (<700px): the banner is a strip above the text; the text sits on plain navy. */
-.page-hero--banner {
+/* Faint banner ARTWORK behind the homepage hero and every page header (Butch, Dec 14 2026).
+   Uses banner-art-*.webp: the channel banner with the UF logo mark, the "UNSEEN FAULTLINES"
+   wordmark, the tagline and the gold plus marks removed, leaving only the grid, power-line
+   towers and infrastructure drawings. Same treatment everywhere: centered, cover, low opacity. */
+.hero,
+.page-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  min-height: clamp(260px, 27vw, 400px);
-  padding: 3rem 0;
-  background: #0A1628 url("/brand/channel-banner-1280.webp") no-repeat;
-  background-image: image-set(url("/brand/channel-banner-1280.webp") 1x, url("/brand/channel-banner-2560.webp") 2x);
-  background-size: 76% auto;
-  background-position: right center;
 }
-.page-hero--banner::before {
+.hero::before,
+.page-hero::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #0A1628 0%, #0A1628 42%, rgba(10, 22, 40, 0.82) 54%, rgba(10, 22, 40, 0.25) 72%, rgba(10, 22, 40, 0.15) 100%);
+  pointer-events: none;
+  background: url("/brand/banner-art-1280.webp") center / cover no-repeat;
+  background-image: image-set(url("/brand/banner-art-1280.webp") 1x, url("/brand/banner-art-2560.webp") 2x);
+  opacity: 1;
 }
-.page-hero--banner .container { position: relative; z-index: 1; }
-.page-hero--banner .lead { color: #D6DEEA; margin-bottom: 0; max-width: min(34rem, 46%); }
-@media (max-width: 860px) { .page-hero--banner .lead { max-width: 34rem; } }
-.page-hero--banner h1 { max-width: 34rem; }
-@media (max-width: 860px) {
-  .page-hero--banner {
-    flex-direction: column;
-    align-items: stretch;
-    min-height: 0;
-    padding: 0 0 2rem;
-    background: #0A1628;
-  }
-  .page-hero--banner::before { display: none; }
-  .page-hero--banner::after {
-    content: "";
-    order: -1;
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 6;
-    margin-bottom: 1.5rem;
-    background: #0A1628 url("/brand/channel-banner-1280.webp") center 47% / 100% auto no-repeat;
-    background-image: image-set(url("/brand/channel-banner-1280.webp") 1x, url("/brand/channel-banner-2560.webp") 2x);
-    -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 70%, transparent 100%);
-  }
+.hero > .container,
+.page-hero > .container {
+  position: relative;
+  z-index: 1;
 }
