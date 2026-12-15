@@ -1169,3 +1169,7 @@ main .section { scroll-margin-top: calc(var(--uf-filter-h, 64px) + 12px); }
 .website-page main > .section:first-child { margin-top: 20px; }
 /* Room so the floating Top button never covers content */
 .page { padding-bottom: 88px; }
+
+/* No scrollbar on section tabs: one row with the baseline, sideways swipe with hidden scrollbar when they don't fit */
+.section-nav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.section-nav::-webkit-scrollbar { display: none; }
