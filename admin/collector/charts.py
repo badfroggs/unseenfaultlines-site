@@ -22,6 +22,8 @@ SITES = [
     {"key": "facebook", "name": "Facebook", "color": "#5B8DEF"},
     {"key": "instagram", "name": "Instagram", "color": "#E86AA6"},
     {"key": "bluesky", "name": "Bluesky", "color": "#6EC6E8"},
+    {"key": "tiktok", "name": "TikTok", "color": "#4FD1C5"},
+    {"key": "rumble", "name": "Rumble", "color": "#9BD35A"},
 ]
 SITE_KEYS = [s["key"] for s in SITES]
 METRICS = {
@@ -31,7 +33,7 @@ METRICS = {
 }
 YT_CHANNEL_START = "2012-05-17"
 IG_VIEWS_START = "2026-12-11"
-BSKY_ACTOR = "unseenfaultlines.bsky.social"
+BSKY_ACTOR = "unseenfaultlines.com"
 BSKY_PUBLIC = "https://public.api.bsky.app/xrpc"
 FB_PAGE_ID = "1472921539235790"
 FB_TOKEN_PATH = "/workspace/unseen-faultlines/automation/secrets/fb_page_token"
@@ -692,6 +694,81 @@ def apply_x(store: dict, x_path: str, today: str, notes: list[str]) -> str | Non
     return dates[0] if dates else None
 
 
+PLATFORM_CSV_BAD_NOTE = re.compile(r"failed|\[not ok\]|no video list was captured|not signed in", re.I)
+PLATFORM_CSV_NAMES = {"tiktok": "TikTok", "rumble": "Rumble"}
+
+
+def apply_platform_csv(store: dict, csv_path: str) -> dict:
+    """TikTok / Rumble from analytics/platform-stats.csv (daily read-only stats, about 9 PM MST).
+
+    Same good-run rules as collect.py / platform_page_data.py: drop a run whose account note says the read
+    failed; per day and platform keep the latest good run. Followers = account followers (level).
+    Views / likes are cumulative totals on listed videos, so the daily value is the change in that total
+    since the previous recorded day (appears from the second recorded day). Never fills gaps.
+    Returns {platform: first recorded date}.
+    """
+    import csv as _csv
+    first: dict = {}
+    if not csv_path or not os.path.exists(csv_path):
+        return first
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        rows = list(_csv.DictReader(f))
+    runs: dict = {}
+    for r in rows:
+        p = (r.get("platform") or "").strip().lower()
+        if p not in PLATFORM_CSV_NAMES:
+            continue
+        runs.setdefault(((r.get("collected_at") or "").strip(), p), []).append(r)
+    good: dict = {}
+    for key, rs in runs.items():
+        acct = [r for r in rs if (r.get("scope") or "") == "account"]
+        if any(PLATFORM_CSV_BAD_NOTE.search(r.get("note") or "") for r in acct):
+            continue
+        good[key] = rs
+    per_day: dict = {}
+    for key, rs in good.items():
+        day = (rs[0].get("date") or key[0][:10]).strip()
+        if not parse_date(day):
+            continue
+        k = (day, key[1])
+        if k not in per_day or key[0] > per_day[k][0]:
+            per_day[k] = key
+    totals = store.setdefault("meta", {}).setdefault("platformCsvTotals", {})
+    for p in PLATFORM_CSV_NAMES:
+        days = sorted(d for (d, pp) in per_day if pp == p)
+        ptot = totals.setdefault(p, {})
+        for d in days:
+            rs = good[per_day[(d, p)]]
+            fol = None
+            for a in rs:
+                if (a.get("scope") or "") == "account" and safe_int(a.get("followers")) is not None:
+                    fol = safe_int(a.get("followers"))
+            if fol is not None:
+                set_metric(store, d, p, "subscribers", fol)
+            vids = [v for v in rs if (v.get("scope") or "") == "video" and safe_int(v.get("views")) is not None]
+            entry = ptot.setdefault(d, {})
+            if vids:
+                entry["views"] = sum(safe_int(v.get("views")) or 0 for v in vids)
+            if p == "tiktok":
+                al = next((safe_int(a.get("likes")) for a in rs if (a.get("scope") or "") == "account" and safe_int(a.get("likes")) is not None), None)
+                if al is not None:
+                    entry["likes"] = al
+            else:
+                likes = [safe_int(v.get("likes")) for v in vids if safe_int(v.get("likes")) is not None]
+                if likes:
+                    entry["likes"] = sum(likes)
+        rec = sorted(d for d in ptot if parse_date(d))
+        for i in range(1, len(rec)):
+            prev, cur = ptot[rec[i - 1]] or {}, ptot[rec[i]] or {}
+            for m in ("views", "likes"):
+                a, b = safe_int(prev.get(m)), safe_int(cur.get(m))
+                if a is not None and b is not None:
+                    set_metric(store, rec[i], p, m, b - a)
+        if days or rec:
+            first[p] = min(days + rec)
+    return first
+
+
 def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_used: bool, yt_api_ok: bool, offline: bool, x_notes: list | None = None) -> dict:
     notes = {k: [] for k in METRICS}
     # Views
@@ -765,6 +842,23 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
     else:
         notes["likes"].append("Bluesky: daily likes will appear after two daily snapshots (no history API).")
 
+    # TikTok / Rumble (cumulative totals -> daily change)
+    pc_first = (store.get("meta") or {}).get("platformCsvFirst") or {}
+    for p, nm in PLATFORM_CSV_NAMES.items():
+        if p in pc_first:
+            notes["subscribers"].append(f"{nm}: follower count from the daily TikTok/Rumble stats file, recorded from {pc_first[p]}.")
+            flow = (f"{nm}: total views and likes on listed videos from the daily TikTok/Rumble stats file, recorded from {pc_first[p]}; "
+                    "daily views and likes are the change in those totals since the previous recorded day, so they appear from the second day.")
+            if p == "rumble":
+                flow += " Rumble likes count only listed videos that show a like count."
+            else:
+                flow += " TikTok likes use the profile's total likes."
+        else:
+            notes["subscribers"].append(f"{nm}: no TikTok/Rumble stats recorded yet.")
+            flow = f"{nm}: no TikTok/Rumble stats recorded yet."
+        notes["views"].append(flow)
+        notes["likes"].append(flow)
+
     # X
     xmeta = (store.get("meta") or {}).get("x") or {}
     x_snap_dates = sorted(d for d in (xmeta.get("postSnapshotsByDate") or {}).keys() if parse_date(d))
@@ -834,6 +928,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", default="web/data/charts.json")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--x-file", default="data/x-latest.json")
+    ap.add_argument("--platform-csv", default=None, help="platform-stats.csv (default: <analytics>/platform-stats.csv)")
     args = ap.parse_args(argv)
 
     store = load_history(args.history)
@@ -876,6 +971,14 @@ def main(argv: list[str]) -> int:
         if os.path.exists(alt) and args.x_file == "data/x-latest.json":
             x_path = alt
     apply_x(store, x_path, today, x_notes)
+
+    pc_path = args.platform_csv or os.path.join(args.analytics, "platform-stats.csv")
+    try:
+        pc_first = apply_platform_csv(store, pc_path)
+    except Exception as e:
+        pc_first = {}
+        print(f"TikTok/Rumble chart data skipped: {e.__class__.__name__}", file=sys.stderr)
+    store.setdefault("meta", {})["platformCsvFirst"] = pc_first
 
     # ensure meta timestamps
     store.setdefault("meta", {})["generatedAt"] = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")

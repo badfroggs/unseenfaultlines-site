@@ -6,7 +6,9 @@ Stdlib only. Never prints or writes any token or email address.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import re
 import os
 import sys
 import urllib.error
@@ -18,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 DENVER = ZoneInfo("America/Denver")
 TODAY = datetime.now(DENVER).date().isoformat()  # America/Denver date
-BSKY_ACTOR = "unseenfaultlines.bsky.social"
+BSKY_ACTOR = "unseenfaultlines.com"
 BSKY_PROFILE = "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + BSKY_ACTOR
 BSKY_FEED = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=" + BSKY_ACTOR + "&limit=50"
 FB_PAGE_ID = "1472921539235790"
@@ -29,6 +31,172 @@ FB_LIVE_REF: dict = {}
 def load_json(path: Path):
     with path.open("r", encoding="utf-8") as f:
         return json.load(f)
+
+
+PLATFORM_CSV_BAD_NOTE = re.compile(r"failed|\[not ok\]|no video list was captured|not signed in", re.I)
+TIKTOK_HANDLE = "@unseen.faultlines"
+TIKTOK_URL = "https://www.tiktok.com/@unseen.faultlines"
+RUMBLE_HANDLE = "UnseenFaultlines"
+RUMBLE_URL = "https://rumble.com/c/UnseenFaultlines"
+
+
+def _pc_num(v):
+    if v is None:
+        return None
+    s = str(v).strip()
+    if s == "":
+        return None
+    try:
+        n = int(s)
+        return n
+    except Exception:
+        try:
+            n = float(s)
+            return n if n.is_integer() is False else int(n)
+        except Exception:
+            return None
+
+
+def _pc_clean_title(title: str) -> str:
+    t = (title or "").replace("\r", " ").replace("\n", " ")
+    t = re.sub(r"\s+", " ", t).strip()
+    # strip from first #hashtag onward (titles sometimes end with hashtag block)
+    cut = re.search(r"\s+#", t)
+    if cut:
+        t = t[:cut.start()].rstrip()
+    return t
+
+
+def _pc_note_time(collected_at: str) -> str:
+    # e.g. "2026-12-14 22:58 MST" -> "Dec 14, 10:58 PM MT"
+    s = (collected_at or "").strip()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})", s)
+    if not m:
+        return "the latest daily TikTok/Rumble stats file"
+    y, mo, d, hh, mm = [int(x) for x in m.groups()]
+    dt = datetime(y, mo, d, hh, mm, tzinfo=timezone(timedelta(hours=-7)))
+    month_day = dt.strftime("%b ") + str(dt.day)
+    hour = dt.strftime("%I").lstrip("0") or "12"
+    return f"{month_day}, {hour}:{dt.strftime('%M')} {dt.strftime('%p')} MT"
+
+
+def load_platform_csv(analytics_dir: Path):
+    """Return (latest_run_per_platform, day_snapshots, top_videos).
+    latest_run_per_platform[platform] = {"collected_at", "account": row|None, "videos":[rows...]}
+    day_snapshots = [{"date","tiktok":{followers,views},"rumble":{...}}] (good runs only)
+    top_videos = {"tiktok":[...], "rumble":[...]} for latest good run
+    """
+    path = analytics_dir / "platform-stats.csv"
+    if not path.exists():
+        return {}, [], {"tiktok": [], "rumble": []}
+    rows = []
+    with path.open("r", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            rows.append(row)
+
+    # group by (collected_at, platform)
+    runs = {}
+    for r in rows:
+        plat = (r.get("platform") or "").strip().lower()
+        if plat not in ("tiktok", "rumble"):
+            continue
+        key = ((r.get("collected_at") or "").strip(), plat)
+        runs.setdefault(key, {"collected_at": key[0], "platform": plat, "account": None, "videos": [], "date": (r.get("date") or "").strip()})
+        scope = (r.get("scope") or "").strip().lower()
+        if scope == "account":
+            runs[key]["account"] = r
+        elif scope == "video":
+            runs[key]["videos"].append(r)
+
+    def run_is_good(run):
+        acct = run.get("account") or {}
+        note = (acct.get("note") or "")
+        if PLATFORM_CSV_BAD_NOTE.search(note):
+            return False
+        # keep run if it has an account row or at least one video row with a real view value (including 0)
+        if acct:
+            return True
+        return any((v.get("views") or "").strip() != "" for v in run.get("videos") or [])
+
+    good_runs = [r for r in runs.values() if run_is_good(r)]
+
+    # latest good run per platform overall
+    latest = {}
+    for r in good_runs:
+        p = r["platform"]
+        if p not in latest or (r["collected_at"] or "") > (latest[p]["collected_at"] or ""):
+            latest[p] = r
+
+    # per day per platform use latest good run of that day
+    by_day_plat = {}
+    for r in good_runs:
+        day = r.get("date") or (r["collected_at"] or "")[:10]
+        if not day:
+            continue
+        k = (day, r["platform"])
+        if k not in by_day_plat or (r["collected_at"] or "") > (by_day_plat[k]["collected_at"] or ""):
+            by_day_plat[k] = r
+
+    day_snapshots = []
+    days = sorted({d for (d, _p) in by_day_plat.keys()})
+    for day in days:
+        snap = {"date": day}
+        for plat in ("tiktok", "rumble"):
+            run = by_day_plat.get((day, plat))
+            if not run:
+                continue
+            acct = run.get("account") or {}
+            followers = _pc_num(acct.get("followers"))
+            # sum video views in this run; ignore blank views (real 0 kept)
+            views_total = 0
+            saw_view = False
+            for v in run.get("videos") or []:
+                vv = _pc_num(v.get("views"))
+                if vv is None:
+                    # blank means unknown; skip (but real 0 is kept)
+                    if (v.get("views") or "").strip() != "":
+                        pass
+                    continue
+                saw_view = True
+                views_total += int(vv)
+            item = {}
+            if followers is not None:
+                item["followers"] = int(followers)
+            if saw_view:
+                item["views"] = int(views_total)
+            if item:
+                snap[plat] = item
+        if snap.get("tiktok") or snap.get("rumble"):
+            day_snapshots.append(snap)
+
+    top_videos = {"tiktok": [], "rumble": []}
+    for plat in ("tiktok", "rumble"):
+        run = latest.get(plat)
+        if not run:
+            continue
+        vids = []
+        for v in run.get("videos") or []:
+            views = _pc_num(v.get("views"))
+            # drop video rows with blank views (real 0 kept)
+            if views is None and (v.get("views") or "").strip() == "":
+                continue
+            kind_raw = (v.get("kind") or "").strip().lower()
+            kind = "Short" if kind_raw == "short" else ("Episode" if kind_raw in ("video", "episode") else (kind_raw.capitalize() if kind_raw else "Video"))
+            likes = _pc_num(v.get("likes"))
+            comments = _pc_num(v.get("comments"))
+            vids.append({
+                "title": _pc_clean_title(v.get("title") or ""),
+                "url": (v.get("url") or "").strip() or None,
+                "kind": kind,
+                "published": (v.get("published") or "").strip() or None,
+                "views": int(views) if views is not None else None,
+                "likes": int(likes) if likes is not None else None,
+                "comments": int(comments) if comments is not None else None,
+            })
+        vids.sort(key=lambda x: (-(x.get("views") or 0), x.get("published") or ""))
+        top_videos[plat] = vids
+
+    return latest, day_snapshots, top_videos
 
 
 def safe_load(path: Path, label: str):
@@ -701,8 +869,8 @@ def build_x(x_data, history_snapshots):
 def build_bluesky(offline: bool, history_snapshots):
     base = {
         "name": "Bluesky",
-        "handle": "@unseenfaultlines.bsky.social",
-        "url": "https://bsky.app/profile/unseenfaultlines.bsky.social",
+        "handle": "@unseenfaultlines.com",
+        "url": "https://bsky.app/profile/unseenfaultlines.com",
     }
     if offline:
         return {**base, "status": "unavailable", "note": "Skipped (offline mode).", "metrics": [], "extras": {}}, []
@@ -750,6 +918,102 @@ def build_bluesky(offline: bool, history_snapshots):
         "metrics": metrics,
         "extras": {},
     }, bsky_posts[:20]
+
+
+def build_platform_csv(analytics_dir: Path, history_snapshots):
+    """Build TikTok/Rumble platform cards + top videos + day snapshots from platform-stats.csv."""
+    latest, day_snapshots, top_videos = load_platform_csv(analytics_dir)
+
+    def build_one(platform: str):
+        if platform == "tiktok":
+            name = "TikTok"
+            handle = TIKTOK_HANDLE
+            url = TIKTOK_URL
+            key_label_likes = "Likes (profile total)"
+        else:
+            name = "Rumble"
+            handle = RUMBLE_HANDLE
+            url = RUMBLE_URL
+            key_label_likes = "Likes (all listed videos)"
+
+        run = latest.get(platform)
+        if not run:
+            return {
+                "name": name,
+                "handle": handle,
+                "url": url,
+                "status": "unavailable",
+                "note": "No TikTok/Rumble stats file data available yet." if platform == "tiktok" else "No TikTok/Rumble stats file data available yet.",
+                "metrics": [],
+                "extras": {},
+            }
+
+        acct = run.get("account") or {}
+        videos = []
+        for v in run.get("videos") or []:
+            views = _pc_num(v.get("views"))
+            # keep rows with real view value (including 0); drop blank-view rows
+            if views is None and (v.get("views") or "").strip() == "":
+                continue
+            videos.append(v)
+
+        followers = _pc_num(acct.get("followers"))
+        video_count = len(videos)
+        views_total = sum(int(_pc_num(v.get("views")) or 0) for v in videos) if videos else None
+        # if we have videos list (even if all 0) we know the total; if no good videos but account exists keep None
+        if videos:
+            views_total = sum(int(_pc_num(v.get("views")) or 0) for v in videos)
+        else:
+            views_total = None
+
+        # likes: TikTok uses account likes (profile total); Rumble sums video likes when present
+        likes_val = None
+        if platform == "tiktok":
+            likes_val = _pc_num(acct.get("likes"))
+        else:
+            like_nums = [_pc_num(v.get("likes")) for v in videos]
+            if any(v is not None for v in like_nums):
+                likes_val = sum(int(v or 0) for v in like_nums)
+            else:
+                likes_val = None
+
+        # comments/shares summed across listed videos; shares blank for all = None
+        comment_nums = [_pc_num(v.get("comments")) for v in videos]
+        comments_val = sum(int(v or 0) for v in comment_nums) if videos and any(v is not None for v in comment_nums) else (0 if videos and any((v.get("comments") or "").strip() != "" for v in videos) else None)
+        share_nums = [_pc_num(v.get("shares")) for v in videos]
+        shares_val = sum(int(v or 0) for v in share_nums) if any(v is not None for v in share_nums) else None
+
+        if comments_val is None and videos:
+            # if comments column exists as 0s we would have caught; leave None
+            pass
+
+        note_time = _pc_note_time(run.get("collected_at") or "")
+        note = f"Read {note_time} from the daily TikTok/Rumble stats file."
+
+        metrics = [
+            metric("followers", "Followers", int(followers) if followers is not None else None, history_snapshots, (platform, "followers")),
+            metric("videos", "Videos (listed)", video_count if run else None, history_snapshots, (platform, "videos")),
+            metric("views", "Views (all listed videos)", int(views_total) if views_total is not None else None, history_snapshots, (platform, "views")),
+            metric("likes", key_label_likes, int(likes_val) if likes_val is not None else None, history_snapshots, (platform, "likes")),
+            metric("comments", "Comments (all listed videos)", int(comments_val) if comments_val is not None else None, history_snapshots, (platform, "comments")),
+            metric("shares", "Shares (all listed videos)", int(shares_val) if shares_val is not None else None, history_snapshots, (platform, "shares")),
+        ]
+
+        return {
+            "name": name,
+            "handle": handle,
+            "url": url,
+            "status": "ok",
+            "note": note,
+            "metrics": metrics,
+            "extras": {},
+        }
+
+    platforms = {
+        "tiktok": build_one("tiktok"),
+        "rumble": build_one("rumble"),
+    }
+    return platforms, top_videos, day_snapshots
 
 def _num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
@@ -941,7 +1205,7 @@ def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bs
     return {"tiles": tiles}
 
 
-def merge_history(existing_snapshots: list[dict], yt_hist_entries: list[dict], fb_ig_history: list[dict], today_snap: dict) -> list[dict]:
+def merge_history(existing_snapshots: list[dict], yt_hist_entries: list[dict], fb_ig_history: list[dict], today_snap: dict, platform_day_snaps: list[dict] | None = None) -> list[dict]:
     by_date: dict[str, dict] = {}
 
     def ensure(d: str) -> dict:
@@ -979,14 +1243,24 @@ def merge_history(existing_snapshots: list[dict], yt_hist_entries: list[dict], f
         if not d:
             continue
         e = ensure(d)
-        for k in ("youtube", "x", "bluesky", "facebook", "instagram"):
+        for k in ("youtube", "x", "bluesky", "facebook", "instagram", "tiktok", "rumble"):
             if isinstance(s.get(k), dict):
+                e.setdefault(k, {}).update({kk: vv for kk, vv in s[k].items() if vv is not None})
+
+    # merge TikTok/Rumble day snapshots derived from platform-stats.csv
+    for s in (platform_day_snaps or []):
+        d = s.get("date")
+        if not d:
+            continue
+        e = ensure(d)
+        for k in ("tiktok", "rumble"):
+            if isinstance(s.get(k), dict) and s[k]:
                 e.setdefault(k, {}).update({kk: vv for kk, vv in s[k].items() if vv is not None})
 
     # add/replace today's snapshot
     d = today_snap["date"]
     e = ensure(d)
-    for k in ("youtube", "x", "bluesky", "facebook", "instagram"):
+    for k in ("youtube", "x", "bluesky", "facebook", "instagram", "tiktok", "rumble"):
         if isinstance(today_snap.get(k), dict):
             e.setdefault(k, {}).update({kk: vv for kk, vv in today_snap[k].items() if vv is not None})
 
@@ -994,7 +1268,7 @@ def merge_history(existing_snapshots: list[dict], yt_hist_entries: list[dict], f
     out = []
     for d in sorted(by_date.keys()):
         item = {"date": d}
-        for k in ("youtube", "x", "bluesky", "facebook", "instagram"):
+        for k in ("youtube", "x", "bluesky", "facebook", "instagram", "tiktok", "rumble"):
             v = by_date[d].get(k)
             if isinstance(v, dict) and v:
                 item[k] = v
@@ -1251,7 +1525,8 @@ def main(argv=None):
             if entry["youtube"]:
                 yt_hist_entries.append(entry)
 
-    prelim_history = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, {"date": TODAY})
+    pc_platforms, platform_videos, platform_days = build_platform_csv(analytics_dir, [])
+    prelim_history = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, {"date": TODAY}, platform_days)
     chart_history = load_chart_history(analytics_dir, out_path, Path(args.history))
     fb_live = {"daily": {}, "breakdown": None, "error": None}
     if not args.offline:
@@ -1272,11 +1547,13 @@ def main(argv=None):
         "bluesky": bluesky_platform,
         "facebook": facebook_platform,
         "instagram": instagram_platform,
+        "tiktok": pc_platforms["tiktok"],
+        "rumble": pc_platforms["rumble"],
     }
 
     today_snap = build_today_snapshot(platforms)
     # make sure today's snapshot reflects real values even if metric computation used prelim
-    merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap)
+    merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap, platform_days)
 
     # Recompute metrics with final merged history (so change7/30 use full history incl. today)
     youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, merged, social_latest)
@@ -1288,12 +1565,15 @@ def main(argv=None):
         # rebuild metrics with merged history but keep fetched posts/note
         # easiest: just recompute change values by rebuilding platform
         pass
+    pc_platforms, platform_videos, platform_days = build_platform_csv(analytics_dir, merged)
     platforms = {
         "youtube": youtube_platform,
         "x": x_platform,
         "bluesky": bluesky_platform,
         "facebook": facebook_platform,
         "instagram": instagram_platform,
+        "tiktok": pc_platforms["tiktok"],
+        "rumble": pc_platforms["rumble"],
     }
     try:
         upcoming = build_schedule_status(upcoming, analytics_dir, social_latest, x_data)
@@ -1311,7 +1591,7 @@ def main(argv=None):
     # Carry over any FB views breakdown fetch error (already stored on platform) for overview note logic.
 
     today_snap = build_today_snapshot(platforms)
-    merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap)
+    merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap, platform_days)
 
     try:
         overview = build_overview(platforms, merged, yt_page, social_latest, x_data, bsky_posts, bluesky_platform.get("status") == "ok")
@@ -1334,6 +1614,7 @@ def main(argv=None):
         "episodes": episodes,
         "upcoming": upcoming,
         "history": merged,
+        "platformVideos": platform_videos,
         "xPosts": x_posts,
         "bskyPosts": bsky_posts,
         "connectLater": [

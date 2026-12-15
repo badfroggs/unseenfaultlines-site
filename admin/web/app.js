@@ -2,9 +2,9 @@
 (function () {
   'use strict';
   var DATA_URL = './data/stats.json';
-  var PLATFORM_ORDER = ['youtube', 'x', 'bluesky', 'facebook', 'instagram'];
-  var PLATFORM_COLORS = { youtube: '#E89B2D', x: '#8FA3BF', bluesky: '#5AA9E6', facebook: '#7B8FB8', instagram: '#D08A6A' };
-  var PLATFORM_LABELS = { youtube: 'YouTube', x: 'X', bluesky: 'Bluesky', facebook: 'Facebook', instagram: 'Instagram' };
+  var PLATFORM_ORDER = ['youtube', 'x', 'bluesky', 'facebook', 'instagram', 'tiktok', 'rumble'];
+  var PLATFORM_COLORS = { youtube: '#E89B2D', x: '#8FA3BF', bluesky: '#5AA9E6', facebook: '#7B8FB8', instagram: '#D08A6A', tiktok: '#4FD1C5', rumble: '#9BD35A' };
+  var PLATFORM_LABELS = { youtube: 'YouTube', x: 'X', bluesky: 'Bluesky', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', rumble: 'Rumble' };
   var state = { data: null, episodeFilter: 'all', sortKey: 'published', sortDir: 'desc' };
 
   function $(id) { return document.getElementById(id); }
@@ -93,9 +93,10 @@
           if (!m) return;
           var val = m.value, nc = isNum(val) ? '' : ' is-null';
           html += '<div class="metric"><span class="metric-label">' + esc(m.label || m.key || 'Metric') + '</span>';
-          html += '<span class="metric-value' + nc + '" title="' + esc(fmtNumFull(val)) + '">' + (isNum(val) ? esc(fmtNum(val)) : '—') + '</span>';
+          var noDataText = (key === 'tiktok' || key === 'rumble') ? 'No data' : '—';
+          html += '<span class="metric-value' + nc + '" title="' + esc(isNum(val) ? fmtNumFull(val) : noDataText) + '">' + (isNum(val) ? esc(fmtNum(val)) : noDataText) + '</span>';
           html += '<div class="metric-deltas">' + deltaHtml(m.change7,'7d') + deltaHtml(m.change30,'30d');
-          if (!isNum(val)) html += '<span class="delta-note">not available</span>';
+          if (!isNum(val) && key !== 'tiktok' && key !== 'rumble') html += '<span class="delta-note">not available</span>';
           else if (m.changeNote && (isNum(m.change7) || isNum(m.change30))) html += '<span class="delta-note" title="' + esc(m.changeNote) + '">' + esc(m.changeNote) + '</span>';
           html += '</div></div>';
         });
@@ -340,9 +341,31 @@
     container.innerHTML = html;
   }
 
+  function renderPlatformVideos(data) {
+    var host = $('platformVideos'); if (!host) return;
+    var pv = safeObj(data.platformVideos);
+    var html = '';
+    ['tiktok', 'rumble'].forEach(function (key) {
+      var vids = safeArr(pv[key]);
+      var name = PLATFORM_LABELS[key];
+      function nd(v) { return isNum(v) ? esc(v.toLocaleString('en-US')) : '<span class="muted">No data</span>'; }
+      var rows = '';
+      vids.forEach(function (v) {
+        if (!v) return;
+        var url = v.url && /^https?:\/\//i.test(v.url) ? v.url : '';
+        var title = url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(v.title || 'Untitled') + '</a>' : esc(v.title || 'Untitled');
+        rows += '<tr><td class="post-text">' + title + '</td><td>' + (v.kind ? '<span class="type-badge">' + esc(v.kind) + '</span>' : '<span class="muted">No data</span>') + '</td><td class="post-date">' + (v.published ? esc(fmtDate(v.published)) : '<span class="muted">No data</span>') + '</td><td class="num">' + nd(v.views) + '</td><td class="num">' + nd(v.likes) + '</td><td class="num">' + nd(v.comments) + '</td></tr>';
+      });
+      if (!rows) rows = '<tr><td colspan="6" class="empty-cell">No data</td></tr>';
+      html += '<article class="panel"><div class="panel-head"><h3>' + esc(name) + '</h3><p class="panel-sub">Videos listed on ' + esc(name) + ', most views first</p></div>' +
+        '<div class="table-wrap" tabindex="0"><table class="data-table compact"><thead><tr><th>Title</th><th>Type</th><th>Published</th><th class="num">Views</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead><tbody>' + rows + '</tbody></table></div></article>';
+    });
+    host.innerHTML = html;
+  }
+
   function renderAll(data){
     state.data=data; setText('generatedLabel', data.generatedLabel || (data.generatedAt ? fmtDate(data.generatedAt) : 'not available'));
-    renderSummary(data); renderOverviewExtra(data); renderPlatforms(data); renderTrafficSources(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data);
+    renderSummary(data); renderOverviewExtra(data); renderPlatforms(data); renderTrafficSources(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data); renderPlatformVideos(data);
   }
   var REC_URL = './data/recommendations.json';
   function recDecision(v){ var s=String(v||'').trim().toLowerCase(); return s==='approved'?'approved':(s==='denied'?'denied':(s==='pending'?'pending':'unknown')); }

@@ -335,9 +335,6 @@ a.site-switch-seg:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-.platform-grid > :nth-child(5) {
-  grid-column: 1 / -1;
-}
 .platform-card {
   background: var(--bg-raised);
   border: 1px solid var(--line);
@@ -777,7 +774,6 @@ th.sortable.sorted { color: var(--amber); }
 }
 @media (max-width: 700px) {
   .platform-grid { grid-template-columns: 1fr; }
-  .platform-grid > :nth-child(5) { grid-column: auto; }
   .summary-strip { grid-template-columns: 1fr; }
   .header-meta { text-align: left; }
   .site-header { flex-direction: column; align-items: flex-start; }
