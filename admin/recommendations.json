@@ -96,8 +96,9 @@
       "from": "The Architect",
       "area": "Social accounts",
       "summary": "Use Meta Business Suite so Facebook and Instagram messages and comments land in one inbox, with post stats and scheduled posts.",
-      "decision": "Pending",
-      "stage": "Unknown"
+      "decision": "Approved",
+      "stage": "Done",
+      "note": "Marked completed by Butch on Dec 15, 2026."
     },
     {
       "id": "rec-2026-12-13-autonomy-test",
