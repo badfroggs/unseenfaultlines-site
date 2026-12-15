@@ -188,7 +188,7 @@
         pointRadius: agg.labels.length > 60 ? 0 : 2,
         pointHoverRadius: 3,
         borderWidth: 2,
-        tension: 0.2,
+        tension: 0,
         spanGaps: false,
         fill: false
       });
