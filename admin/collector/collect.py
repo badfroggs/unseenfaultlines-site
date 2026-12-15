@@ -25,7 +25,6 @@ BSKY_PROFILE = "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor
 BSKY_FEED = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=" + BSKY_ACTOR + "&limit=50"
 FB_PAGE_ID = "1472921539235790"
 FB_TOKEN_PATH = "/workspace/unseen-faultlines/automation/secrets/fb_page_token"
-FB_LIVE_REF: dict = {}
 
 
 def load_json(path: Path):
@@ -1038,14 +1037,24 @@ def _label_day(d) -> str:
     return f"{d.strftime('%b')} {d.day}"
 
 
-def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bsky_posts, bluesky_ok):
-    today = datetime.now(DENVER).date()
-    start = today - timedelta(days=7)  # baseline day for "last 7 days"
-    win_start = start + timedelta(days=1)
-    rng = f"{_label_day(win_start)}-{_label_day(today)}"
+def build_periods(platforms, merged_history, chart_history, yt_page, social_latest,
+                  x_data, bsky_posts, bluesky_ok, platform_videos, today=None):
+    """Build the six whole-page totals and per-platform cards for each date window."""
+    if today is None:
+        today = parse_date(TODAY)
+    elif isinstance(today, str):
+        today = parse_date(today)
+    site_names = [
+        ("youtube", "YouTube"), ("facebook", "Facebook"),
+        ("instagram", "Instagram"), ("x", "X"), ("bluesky", "Bluesky"),
+        ("tiktok", "TikTok"), ("rumble", "Rumble"),
+    ]
     sl = social_latest or {}
     ig = sl.get("instagram") or {}
     fb = sl.get("facebook") or {}
+    chart_days = (chart_history or {}).get("days") or {}
+    if not isinstance(chart_days, dict):
+        chart_days = {}
 
     def pm(site, key):
         for m in (platforms.get(site) or {}).get("metrics") or []:
@@ -1053,156 +1062,421 @@ def build_overview(platforms, merged_history, yt_page, social_latest, x_data, bs
                 return _num(m.get("value"))
         return None
 
-    tiles = []
-    # Row 2: views by site
+    def make_tile(key, label, parts, note):
+        clean = {}
+        for name, value in parts.items():
+            number = _num(value)
+            if number is not None:
+                clean[name] = number
+        value = sum(clean.values()) if clean else None
+        tile = {"key": key, "label": label, "value": value, "note": note,
+                "parts": clean}
+        if value is None:
+            tile["text"] = "No data"
+        return tile
+
+    def short_range(start, end):
+        if start == end:
+            return _label_day(start)
+        if start.year == end.year and start.month == end.month:
+            return f"{_label_day(start)}-{end.day}"
+        return f"{_label_day(start)}-{_label_day(end)}"
+
+    def display_range(start, end):
+        if start == end:
+            return f"{_label_day(start)}, {start.year}"
+        return fmt_range_label(start.isoformat(), end.isoformat())
+
+    starts = {
+        "day": today,
+        "week": today - timedelta(days=6),
+        "month": today.replace(day=1),
+        "year": today.replace(month=1, day=1),
+    }
+    ranges = {}
+    period_headings = {}
+    for period, start in starts.items():
+        ranges[period] = {"start": start.isoformat(), "end": today.isoformat(),
+                          "label": display_range(start, today)}
+        period_headings[period] = f"{period.capitalize()} ({short_range(start, today)})"
+    ranges["all"] = {"start": None, "end": today.isoformat(), "label": "All time"}
+    period_headings["all"] = "All time"
+
+    # LEVEL readings come from both chart-history and the collector's snapshots.
+    # A snapshot wins on a duplicate date because it includes the latest collection.
+    levels = {site: {} for site, _name in site_names}
+    for day, obj in chart_days.items():
+        try:
+            day = parse_date(day).isoformat()
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        for site, _name in site_names:
+            value = _num((obj.get(site) or {}).get("subscribers")) if isinstance(obj.get(site), dict) else None
+            if value is not None:
+                levels[site][day] = value
+    for snap in merged_history or []:
+        try:
+            day = parse_date(snap.get("date")).isoformat()
+        except Exception:
+            continue
+        for site, _name in site_names:
+            obj = snap.get(site)
+            if not isinstance(obj, dict):
+                continue
+            key = "subscribers" if site == "youtube" else "followers"
+            value = _num(obj.get(key))
+            if value is not None:
+                levels[site][day] = value
+
+    def latest_level(site, target):
+        target = parse_date(target) if isinstance(target, str) else target
+        dates = [d for d in levels[site] if parse_date(d) <= target]
+        if not dates:
+            return None
+        day = max(dates)
+        return day, levels[site][day]
+
+    # Current all-time followers. Offline Bluesky and CSV platforms can use their
+    # latest real saved reading; no reading is fabricated for a new date.
+    all_followers = {}
+    follower_missing = []
+    for site, name in site_names:
+        value = pm(site, "followers")
+        if value is None:
+            reading = latest_level(site, today)
+            value = reading[1] if reading else None
+        if value is None:
+            follower_missing.append(f"{name} has no current or saved follower count")
+        else:
+            all_followers[name] = value
+    all_follower_note = "All time: " + ", ".join(f"{n} {v}" for n, v in all_followers.items())
+    if follower_missing:
+        all_follower_note += "; " + "; ".join(follower_missing)
+    all_followers_tile = make_tile("followers", "Total followers", all_followers, all_follower_note)
+
+    # Current all-time views. X supplies impressions; Bluesky has no views metric.
     xr = (x_data or {}).get("recentPosts") if isinstance(x_data, dict) else None
-    if isinstance(xr, list):
-        xv = sum((_num(p.get("impressions")) or 0) for p in xr)
-        tiles.append({"key": "xViews", "label": "X views", "value": xv,
-                      "note": f"Impressions on {len(xr)} recent X posts, all time"})
-    else:
-        tiles.append({"key": "xViews", "label": "X views", "value": None, "note": "X data file not available"})
-    igv = _num((ig.get("totals") or {}).get("views")) if ig.get("available") else None
-    tiles.append({"key": "igViews", "label": "Instagram views", "value": igv,
-                  "note": "All posts, all time" if igv is not None else "Not available"})
-    # Facebook views: all-time sum of stored daily FB views (from chart-history).
-    fb_views_all = None
-    fb_last_day = None
-    try:
-        chart_history = (platforms.get("_chartHistory") or {})  # not used; handled via closure below
-    except Exception:
-        chart_history = {}
-    # values computed by caller and injected via social_latest/merged context not available here;
-    # so read from platforms.facebook metrics if present.
-    for m in (platforms.get("facebook") or {}).get("metrics") or []:
-        if m.get("key") == "viewsAll":
-            fb_views_all = _num(m.get("value"))
-    fb_note_day = (platforms.get("facebook") or {}).get("_fbLastDay")
-    fb_live_err = (platforms.get("facebook") or {}).get("_fbLiveError")
-    if fb_views_all is not None:
-        note = "Facebook views, all Page content, all time"
-        if fb_note_day:
-            note += f" (through {fmt_date_label(fb_note_day)})"
-        tiles.append({"key": "fbViews", "label": "Facebook views", "value": fb_views_all, "note": note})
-    else:
-        # Keep "Needs permission" only if the error is a permission error; otherwise "Not available".
-        fb_err = fb_live_err or (platforms.get("facebook") or {}).get("_fbViewsError")
-        low = str(fb_err or "").lower()
-        if fb_err and ("permission" in low or "(#10)" in low or "code 10" in low or "code 200" in low):
-            tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Needs permission",
-                          "note": "Facebook error: " + str(fb_err)})
-        elif fb_err:
-            tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Not available",
-                          "note": str(fb_err)})
+    x_views = sum((_num(p.get("impressions")) or 0) for p in xr) if isinstance(xr, list) else None
+    all_view_values = {
+        "youtube": pm("youtube", "views"),
+        "facebook": pm("facebook", "viewsAll"),
+        "instagram": pm("instagram", "views"),
+        "x": x_views,
+        "bluesky": None,
+        "tiktok": pm("tiktok", "views"),
+        "rumble": pm("rumble", "views"),
+    }
+    all_views = {}
+    view_missing = []
+    for site, name in site_names:
+        value = all_view_values[site]
+        if value is not None:
+            all_views[name] = value
+        elif site == "bluesky":
+            view_missing.append("Bluesky does not share views")
         else:
-            tiles.append({"key": "fbViews", "label": "Facebook views", "value": None, "text": "Not available",
-                          "note": "Facebook Page view history not available yet"})
+            view_missing.append(f"{name} has no current views total")
+    all_view_note = "All time, views/impressions: " + ", ".join(
+        f"{name} {value}" + (" impressions" if name == "X" else "")
+        for name, value in all_views.items())
+    if view_missing:
+        all_view_note += "; " + "; ".join(view_missing)
+    all_views_tile = make_tile("views", "Total views", all_views, all_view_note)
 
-    # Row 3: engagement
-    def eng(field_x, field_b, field_ig, yt_field, fb_field=None):
-        parts, missing = [], []
-        yt_t = _num(((yt_page or {}).get("totals") or {}).get(yt_field)) if yt_field else None
-        if yt_field:
-            (parts.append(("YouTube", yt_t)) if yt_t is not None else missing.append("YouTube"))
-        else:
-            missing.append("YouTube")
-        if isinstance(xr, list):
-            parts.append(("X", sum((_num(p.get(field_x)) or 0) for p in xr)))
-        else:
-            missing.append("X")
-        reels = ig.get("reels")
-        if ig.get("available") and isinstance(reels, list) and all(field_ig in r for r in reels):
-            parts.append(("Instagram", sum((_num(r.get(field_ig)) or 0) for r in reels)))
-        else:
-            missing.append("Instagram")
-        if bluesky_ok and isinstance(bsky_posts, list):
-            parts.append(("Bluesky", sum((_num(p.get(field_b)) or 0) for p in bsky_posts)))
-        else:
-            missing.append("Bluesky")
-        # Facebook: totals from recent posts when available
-        fb_posts = fb.get("posts") if isinstance(fb, dict) else None
-        fb_post_stats = (fb.get("postStats") or {}) if isinstance(fb, dict) else {}
-        if fb_field and isinstance(fb_posts, list) and fb_post_stats.get("available") and all(fb_field in p for p in fb_posts):
-            parts.append(("Facebook", sum((_num(p.get(fb_field)) or 0) for p in fb_posts)))
-        else:
-            missing.append("Facebook")
-        return parts, missing
+    # All-time post totals use each platform's current total, including platforms
+    # whose recent-post list is unavailable offline (Bluesky uses saved history).
+    def saved_post_count(site):
+        key_options = ("videos", "posts") if site in ("youtube", "tiktok", "rumble") else ("posts",)
+        snapshots = []
+        for snap in merged_history or []:
+            try:
+                day = parse_date(snap.get("date"))
+            except Exception:
+                continue
+            if day <= today and isinstance(snap.get(site), dict):
+                snapshots.append((day, snap[site]))
+        for _day, obj in sorted(snapshots, key=lambda item: item[0], reverse=True):
+            for key in key_options:
+                value = _num(obj.get(key))
+                if value is not None:
+                    return value
+        return None
 
-    for key, label, fx, fb_, fi, fy, fbf in [
-        ("likes", "Total likes", "likes", "likes", "likes", "likes", "reactions"),
-        ("comments", "Total comments and replies", "replies", "replies", "comments", "comments", "comments"),
-        ("shares", "Total shares and reposts", "reposts", "reposts", "shares", None, "shares"),
-    ]:
-        parts, missing = eng(fx, fb_, fi, fy, fbf)
-        note = "Includes " + ", ".join(n for n, _ in parts) if parts else "No data"
-        if key == "likes" and any(n == "Facebook" for n, _ in parts):
-            note += " (Facebook counts all reactions)"
-        if key == "shares" and isinstance(xr, list):
-            q = sum((_num(p.get("quotes")) or 0) for p in xr)
-            if q:
-                parts = [(n, v + q if n == "X" else v) for n, v in parts]
-                note += " (X includes quote posts)"
+    all_posts = {}
+    post_missing = []
+    for site, name in site_names:
+        metric_key = "videos" if site in ("youtube", "tiktok", "rumble") else "posts"
+        value = pm(site, metric_key)
+        if value is None:
+            value = saved_post_count(site)
+        if value is None:
+            post_missing.append(f"{name} has no current post/video total")
+        else:
+            all_posts[name] = value
+    all_post_note = "All time: " + ", ".join(f"{n} {v}" for n, v in all_posts.items())
+    if post_missing:
+        all_post_note += "; " + "; ".join(post_missing)
+    all_posts_tile = make_tile("posts", "Total posts", all_posts, all_post_note)
+
+    def sum_items(items, field):
+        if not isinstance(items, list):
+            return None
+        total = 0
+        seen = False
+        for item in items:
+            if not isinstance(item, dict):
+                return None
+            value = _num(item.get(field))
+            if value is None:
+                return None
+            total += value
+            seen = True
+        return total if seen or not items else None
+
+    def current_engagement(site, kind):
+        if site == "youtube":
+            if kind == "shares":
+                return None
+            return _num(((yt_page or {}).get("totals") or {}).get(kind))
+        if site == "x":
+            if not isinstance(xr, list):
+                return None
+            if kind == "shares":
+                reposts = sum_items(xr, "reposts")
+                quotes = sum_items(xr, "quotes")
+                return reposts + quotes if reposts is not None and quotes is not None else None
+            field = {"likes": "likes", "comments": "replies"}[kind]
+            return sum_items(xr, field)
+        if site == "instagram":
+            if not ig.get("available"):
+                return None
+            if kind in ("likes", "comments"):
+                value = _num((ig.get("totals") or {}).get(kind))
+                if value is not None:
+                    return value
+            field = {"likes": "likes", "comments": "comments", "shares": "shares"}[kind]
+            return sum_items(ig.get("reels"), field)
+        if site == "facebook":
+            posts = fb.get("posts")
+            if not fb.get("available") or not (fb.get("postStats") or {}).get("available"):
+                return None
+            field = {"likes": "reactions", "comments": "comments", "shares": "shares"}[kind]
+            return sum_items(posts, field)
+        if site == "bluesky":
+            if not bluesky_ok or not isinstance(bsky_posts, list):
+                return None
+            field = {"likes": "likes", "comments": "replies", "shares": "reposts"}[kind]
+            return sum_items(bsky_posts, field)
+        return pm(site, kind)
+
+    all_engagement_tiles = {}
+    all_engagement_values = {}
+    for key, label in (("likes", "Total likes"),
+                       ("comments", "Total comments and replies"),
+                       ("shares", "Total shares and reposts")):
+        parts = {}
+        missing = []
+        for site, name in site_names:
+            value = current_engagement(site, key)
+            all_engagement_values[(site, key)] = value
+            if value is not None:
+                parts[name] = value
+            elif site == "bluesky" and not bluesky_ok:
+                missing.append("Bluesky current post totals are unavailable offline")
+            elif site == "youtube" and key == "shares":
+                missing.append("YouTube has no shares total in the source data")
+            elif site == "rumble" and key == "shares":
+                missing.append("Rumble shares are blank")
+            else:
+                missing.append(f"{name} has no current {key} total")
+        note = "All time: " + ", ".join(f"{n} {v}" for n, v in parts.items())
+        if key == "likes" and "Facebook" in parts:
+            note += " (Facebook counts reactions as likes)"
         if missing:
-            note += "; no data from " + " and ".join(missing)
-        tiles.append({"key": key, "label": label, "value": sum(v for _, v in parts) if parts else None, "note": note,
-                      "parts": {n: v for n, v in parts}})
+            note += "; " + "; ".join(missing)
+        all_engagement_tiles[key] = make_tile(key, label, parts, note)
 
-    # Row 4: last 7 days
-    base = None
-    for s in merged_history or []:
-        if s.get("date") == start.isoformat():
-            base = s
-    # followers gained
-    fg_parts, fg_missing = [], []
-    names = {"youtube": "YouTube", "facebook": "Facebook", "instagram": "Instagram", "x": "X", "bluesky": "Bluesky"}
-    chart_days = ((platforms.get("_chartHistory") or {}).get("days") or {})
-    chart_base = chart_days.get(start.isoformat()) if isinstance(chart_days, dict) else None
-    for site, hk in [("youtube", "subscribers"), ("facebook", "followers"), ("instagram", "followers"), ("x", "followers"), ("bluesky", "followers")]:
-        b = _num(((base or {}).get(site) or {}).get(hk))
-        # FB follower baseline fallback: chart-history page_follows (subscribers) for Dec 7 etc.
-        if b is None and site == "facebook" and isinstance(chart_base, dict):
-            b = _num(((chart_base.get("facebook") or {}).get("subscribers")))
-        if b is None and site == "facebook":
-            b = _num(((FB_LIVE_REF.get("daily") or {}).get(start.isoformat()) or {}).get("followers"))
-        cur = pm(site, "followers")
-        if b is not None and cur is not None:
-            fg_parts.append((names[site], cur - b))
+    # FLOW readings are strictly the stored per-day values in chart-history.
+    daily = {"views": {site: [] for site, _name in site_names},
+             "likes": {site: [] for site, _name in site_names}}
+    for day, obj in chart_days.items():
+        try:
+            parsed_day = parse_date(day)
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        for site, _name in site_names:
+            site_obj = obj.get(site)
+            if not isinstance(site_obj, dict):
+                continue
+            for kind in ("views", "likes"):
+                value = _num(site_obj.get(kind))
+                if value is not None:
+                    daily[kind][site].append((parsed_day, value))
+    for kind in daily:
+        for site in daily[kind]:
+            daily[kind][site].sort(key=lambda item: item[0])
+
+    # Instagram's daily sums cannot be combined with the other platforms when
+    # they exceed the network's own all-time total.
+    instagram_exclusion = {}
+    for kind in ("views", "likes"):
+        entries = daily[kind]["instagram"]
+        daily_total = sum(value for _day, value in entries)
+        current_total = all_view_values["instagram"] if kind == "views" else all_engagement_values.get(("instagram", "likes"))
+        if entries and current_total is not None and daily_total > current_total:
+            instagram_exclusion[kind] = (
+                f"Instagram excluded: daily history does not match its all-time total "
+                f"({daily_total} daily vs {current_total} all time)")
+        elif entries and current_total is None:
+            instagram_exclusion[kind] = (
+                "Instagram excluded: daily history cannot be checked against an all-time total")
+
+    def daily_tile(period, kind):
+        start = parse_date(ranges[period]["start"])
+        end = parse_date(ranges[period]["end"])
+        parts = {}
+        included = []
+        excluded = []
+        for site, name in site_names:
+            if site == "bluesky" and kind == "views":
+                excluded.append("Bluesky does not share views")
+                continue
+            if site == "instagram" and kind in instagram_exclusion:
+                excluded.append(instagram_exclusion[kind])
+                continue
+            entries = [(day, value) for day, value in daily[kind][site] if start <= day <= end]
+            if entries:
+                value = sum(v for _day, v in entries)
+                parts[name] = value
+                through = max(day for day, _value in entries)
+                suffix = " impressions" if site == "x" and kind == "views" else ""
+                included.append(f"{name} {value}{suffix} (through {_label_day(through)})")
+            elif daily[kind][site]:
+                latest_day = max(day for day, _value in daily[kind][site] if day <= end) if any(day <= end for day, _value in daily[kind][site]) else None
+                lag = f" (latest {_label_day(latest_day)})" if latest_day else ""
+                excluded.append(f"{name} has no daily {kind} in this period{lag}")
+            else:
+                excluded.append(f"no daily {kind} history for {name}")
+        metric_label = "views/impressions" if kind == "views" else "likes"
+        note = f"{period_headings[period]}, daily {metric_label}: "
+        note += ", ".join(included) if included else "No platform has dated data"
+        if excluded:
+            note += "; " + "; ".join(excluded)
+        label = "Total views" if kind == "views" else "Total likes"
+        return make_tile(kind, label, parts, note)
+
+    # Dated publish lists for period post counts. None means that the platform's
+    # dated list is unavailable, not that it published zero posts.
+    post_sources = {
+        "youtube": ((yt_page or {}).get("videos") if isinstance((yt_page or {}).get("videos"), list) else None, "pub"),
+        "facebook": (fb.get("posts") if fb.get("available") and isinstance(fb.get("posts"), list) else None, "at"),
+        "instagram": (ig.get("reels") if ig.get("available") and isinstance(ig.get("reels"), list) else None, "at"),
+        "x": (xr if isinstance(xr, list) else None, "at"),
+        "bluesky": (bsky_posts if bluesky_ok and isinstance(bsky_posts, list) else None, "at"),
+        "tiktok": ((platform_videos or {}).get("tiktok") if (platforms.get("tiktok") or {}).get("status") == "ok" and isinstance((platform_videos or {}).get("tiktok"), list) else None, "published"),
+        "rumble": ((platform_videos or {}).get("rumble") if (platforms.get("rumble") or {}).get("status") == "ok" and isinstance((platform_videos or {}).get("rumble"), list) else None, "published"),
+    }
+
+    def published_tile(period):
+        start = parse_date(ranges[period]["start"])
+        end = parse_date(ranges[period]["end"])
+        parts = {}
+        included = []
+        excluded = []
+        undated = []
+        for site, name in site_names:
+            items, date_key = post_sources[site]
+            if items is None:
+                excluded.append(f"{name} has no dated publish list")
+                continue
+            count = 0
+            missing_dates = 0
+            for item in items:
+                day = _denver_day(item.get(date_key)) if isinstance(item, dict) else None
+                if day is None:
+                    missing_dates += 1
+                elif start <= day <= end:
+                    count += 1
+            parts[name] = count
+            included.append(f"{name} {count}")
+            if missing_dates:
+                undated.append(f"{missing_dates} {name} item(s) without publish dates were excluded")
+        note = f"{period_headings[period]}, published: " + (", ".join(included) if included else "No dated publish lists")
+        if excluded:
+            note += "; " + "; ".join(excluded)
+        if undated:
+            note += "; " + "; ".join(undated)
+        return make_tile("posts", "Total posts", parts, note)
+
+    def followers_gained_tile(period):
+        start = parse_date(ranges[period]["start"])
+        end = parse_date(ranges[period]["end"])
+        baseline_day = start - timedelta(days=1)
+        parts = {}
+        included = []
+        excluded = []
+        for site, name in site_names:
+            baseline = latest_level(site, baseline_day)
+            latest = latest_level(site, end)
+            if baseline is None:
+                excluded.append(f"{name} excluded: no recorded count on or before {_label_day(baseline_day)}")
+            elif latest is None:
+                excluded.append(f"{name} excluded: no recorded count on or before {_label_day(end)}")
+            elif parse_date(latest[0]) <= baseline_day:
+                # The newest reading is from before the period started; do not treat it as a reading inside the period.
+                excluded.append(f"{name} excluded: no new follower count recorded in this period (latest {fmt_date_label(latest[0])})")
+            else:
+                gained = latest[1] - baseline[1]
+                parts[name] = gained
+                included.append(
+                    f"{name} {gained:+g} ({fmt_date_label(baseline[0])}: {baseline[1]}; "
+                    f"{fmt_date_label(latest[0])}: {latest[1]})")
+        note = f"{period_headings[period]}, followers gained: "
+        note += ", ".join(included) if included else "No platform has both baseline and ending counts"
+        if excluded:
+            note += "; " + "; ".join(excluded)
+        return make_tile("followers", "Followers gained", parts, note)
+
+    all_tiles_by_key = {
+        "followers": all_followers_tile,
+        "views": all_views_tile,
+        "posts": all_posts_tile,
+        **all_engagement_tiles,
+    }
+    tile_order = ("followers", "views", "posts", "likes", "comments", "shares")
+    periods = {}
+    for period in ("day", "week", "month", "year", "all"):
+        if period == "all":
+            tiles_by_key = all_tiles_by_key
         else:
-            fg_missing.append(names[site])
-    note = (f"{_label_day(start)} to {_label_day(today)}: " + ", ".join(f"{n} {v:+d}" for n, v in fg_parts)) if fg_parts else "No baseline"
-    if fg_missing:
-        note += "; no " + _label_day(start) + " count for " + ", ".join(fg_missing)
-    tiles.append({"key": "followersGained7", "label": "Followers gained, last 7 days",
-                  "value": sum(v for _, v in fg_parts) if fg_parts else None, "note": note})
-    # views gained
-    bv = _num(((base or {}).get("youtube") or {}).get("views"))
-    cv = pm("youtube", "views")
-    if bv is not None and cv is not None:
-        tiles.append({"key": "viewsGained7", "label": "Views gained, last 7 days", "value": cv - bv,
-                      "note": f"YouTube only, {_label_day(start)} to {_label_day(today)}; no 7-day history yet for Instagram or X; Bluesky does not share views"})
-    else:
-        tiles.append({"key": "viewsGained7", "label": "Views gained, last 7 days", "value": None,
-                      "note": f"No YouTube view count saved for {_label_day(start)}"})
-    # posts published
-    pp = {}
-    vids = (yt_page or {}).get("videos")
-    if isinstance(vids, list):
-        pp["YouTube"] = sum(1 for v in vids if v.get("pub") and win_start.isoformat() <= str(v.get("pub"))[:10] <= today.isoformat())
-    if isinstance(xr, list):
-        pp["X"] = sum(1 for p in xr if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
-    if ig.get("available") and isinstance(ig.get("reels"), list):
-        pp["Instagram"] = sum(1 for p in ig["reels"] if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
-    if fb.get("available") and isinstance(fb.get("posts"), list):
-        pp["Facebook"] = sum(1 for p in fb["posts"] if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
-    if bluesky_ok and isinstance(bsky_posts, list):
-        pp["Bluesky"] = sum(1 for p in bsky_posts if (d := _denver_day(p.get("at"))) and win_start <= d <= today)
-    missing = [n for n in ["YouTube", "X", "Instagram", "Facebook", "Bluesky"] if n not in pp]
-    note = f"Published {rng}: " + ", ".join(f"{n} {v}" for n, v in pp.items())
-    if missing:
-        note += "; no data from " + ", ".join(missing)
-    tiles.append({"key": "postsPublished7", "label": "Posts published, last 7 days",
-                  "value": sum(pp.values()) if pp else None, "note": note})
-    return {"tiles": tiles}
+            comments_note = (f"{period_headings[period]}: no dated comment/reply history for "
+                             + ", ".join(name for _site, name in site_names)
+                             + "; current totals cannot be allocated to this period")
+            shares_note = (f"{period_headings[period]}: no dated share/repost history for "
+                           + ", ".join(name for _site, name in site_names)
+                           + "; current totals cannot be allocated to this period")
+            tiles_by_key = {
+                "followers": followers_gained_tile(period),
+                "views": daily_tile(period, "views"),
+                "posts": published_tile(period),
+                "likes": daily_tile(period, "likes"),
+                "comments": make_tile("comments", "Total comments and replies", {}, comments_note),
+                "shares": make_tile("shares", "Total shares and reposts", {}, shares_note),
+            }
+        cards = {site: {} for site, _name in site_names}
+        for site, name in site_names:
+            for kind in ("followers", "views", "likes", "posts"):
+                cards[site][kind] = tiles_by_key[kind]["parts"].get(name)
+        periods[period] = {
+            "range": ranges[period],
+            "tiles": [tiles_by_key[key] for key in tile_order],
+            "cards": cards,
+        }
+    return periods
 
 
 def merge_history(existing_snapshots: list[dict], yt_hist_entries: list[dict], fb_ig_history: list[dict], today_snap: dict, platform_day_snaps: list[dict] | None = None) -> list[dict]:
@@ -1531,8 +1805,6 @@ def main(argv=None):
     fb_live = {"daily": {}, "breakdown": None, "error": None}
     if not args.offline:
         fb_live["daily"], fb_live["error"] = fetch_fb_daily()
-        FB_LIVE_REF.clear()
-        FB_LIVE_REF.update(fb_live)
         fb_live["breakdown"], _bd_err = fetch_fb_breakdown()
 
     youtube_platform, episodes, upcoming, _ = build_youtube(yt_page, yt_history, prelim_history, social_latest)
@@ -1580,34 +1852,25 @@ def main(argv=None):
     except Exception as e:
         print(f"schedule status skipped: {e.__class__.__name__}", file=sys.stderr)
 
-    # Inject chart-history for overview helpers (FB follower baseline / last day) without leaking into output.
-    fb_views_all, _fb_views_28, fb_last_day = fb_views_from_chart_history(chart_history or {})
-    platforms["_chartHistory"] = chart_history or {}
-    facebook_platform["_fbLastDay"] = fb_last_day
-    _vd = sorted(d for d, v in (fb_live.get("daily") or {}).items() if "views" in v)
-    if _vd:
-        facebook_platform["_fbLastDay"] = _vd[-1]
-    facebook_platform["_fbLiveError"] = fb_live.get("error")
-    # Carry over any FB views breakdown fetch error (already stored on platform) for overview note logic.
-
     today_snap = build_today_snapshot(platforms)
     merged = merge_history(existing_snapshots, yt_hist_entries, fb_ig_history, today_snap, platform_days)
 
-    try:
-        overview = build_overview(platforms, merged, yt_page, social_latest, x_data, bsky_posts, bluesky_platform.get("status") == "ok")
-    except Exception as e:
-        overview = {"tiles": [], "error": e.__class__.__name__}
-    # remove internal helper key before writing
-    platforms.pop("_chartHistory", None)
+    periods = build_periods(
+        platforms, merged, chart_history, yt_page, social_latest, x_data,
+        bsky_posts, bluesky_platform.get("status") == "ok", platform_videos,
+    )
+    # Keep the legacy key usable for older consumers, but with the same six
+    # whole-platform tiles as All time. The frontend reads periods directly.
+    overview = {"tiles": periods["all"]["tiles"]}
+    # Remove internal Facebook error details before writing public dashboard data.
     for p in platforms.values():
         if isinstance(p, dict):
-            p.pop("_fbLastDay", None)
             p.pop("_fbViewsError", None)
-            p.pop("_fbLiveError", None)
 
     now = datetime.now(DENVER)
     stats = {
         "overview": overview,
+        "periods": periods,
         "generatedAt": now.isoformat(),
         "generatedLabel": generated_label(now),
         "platforms": platforms,

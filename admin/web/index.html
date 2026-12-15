@@ -16,7 +16,7 @@
 </head>
 <body>
   <div class="page">
-    <header class="site-header">
+    <header class="site-header dashboard-header">
       <div class="brand-block">
         <p class="eyebrow">Private - Unseen Faultlines admin</p>
         <h1 class="wordmark">UNSEEN FAULTLINES</h1>
@@ -35,6 +35,18 @@
         </div>
       </div>
     </header>
+
+    <div class="chart-filter-bar" aria-label="Dashboard period filter">
+      <span class="chart-filter-label">Period:</span>
+      <div class="bucket-toggle" role="group" aria-label="Time period">
+        <button type="button" class="bucket-btn" data-period="day" aria-pressed="false">Day</button>
+        <button type="button" class="bucket-btn" data-period="week" aria-pressed="false">Week</button>
+        <button type="button" class="bucket-btn" data-period="month" aria-pressed="false">Month</button>
+        <button type="button" class="bucket-btn" data-period="year" aria-pressed="false">Year</button>
+        <button type="button" class="bucket-btn is-active" data-period="all" aria-pressed="true">All time</button>
+      </div>
+      <span id="periodRangeLabel" class="chart-range-label">All time</span>
+    </div>
 
     <main>
       <section class="ai-note" id="aiNote" hidden aria-labelledby="ai-note-heading">
@@ -55,24 +67,7 @@
             <h2 id="summary-heading">All platforms</h2>
           </div>
         </div>
-        <div class="summary-strip" id="summaryStrip">
-          <div class="summary-card">
-            <p class="summary-label">Total followers</p>
-            <p class="summary-value" id="sumFollowers">—</p>
-            <p class="summary-note">Across platforms where available</p>
-          </div>
-          <div class="summary-card">
-            <p class="summary-label">YouTube views</p>
-            <p class="summary-value" id="sumYtViews">—</p>
-            <p class="summary-note">All-time views</p>
-          </div>
-          <div class="summary-card">
-            <p class="summary-label">Total posts</p>
-            <p class="summary-value" id="sumPosts">—</p>
-            <p class="summary-note">Videos and posts across all platforms</p>
-          </div>
-        </div>
-        <div class="summary-strip summary-strip-more" id="summaryExtra"></div>
+        <div class="summary-strip" id="summaryStrip" aria-live="polite"></div>
       </section>
 
       <section class="section" aria-labelledby="platforms-heading">
@@ -125,16 +120,7 @@
           <div>
             <p class="section-kicker">Deep dive</p>
             <h2 id="charts-heading">Charts</h2>
-            <p class="section-note">Views, subscribers, and likes by platform. Gaps mean no data. Daily shows the last 90 days and Weekly the last 52 weeks; Monthly and Yearly show all history.</p>
-          </div>
-        </div>
-        <div class="chart-filter-bar" aria-label="Chart time range filter">
-          <span class="chart-filter-label">Filter:</span>
-          <div class="bucket-toggle" role="group" aria-label="Time grouping">
-            <button type="button" class="bucket-btn is-active" data-bucket="daily" aria-pressed="true">Daily</button>
-            <button type="button" class="bucket-btn" data-bucket="weekly" aria-pressed="false">Weekly</button>
-            <button type="button" class="bucket-btn" data-bucket="monthly" aria-pressed="false">Monthly</button>
-            <button type="button" class="bucket-btn" data-bucket="yearly" aria-pressed="false">Yearly</button>
+            <p class="section-note">Views, subscribers, and likes by platform, limited to the selected period. Day, Week, and Month show daily points; Year and All time show monthly points. Gaps mean no data.</p>
           </div>
         </div>
         <div id="chartsStatus" class="charts-status" role="status" aria-live="polite"></div>

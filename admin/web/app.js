@@ -5,7 +5,10 @@
   var PLATFORM_ORDER = ['youtube', 'x', 'bluesky', 'facebook', 'instagram', 'tiktok', 'rumble'];
   var PLATFORM_COLORS = { youtube: '#E89B2D', x: '#8FA3BF', bluesky: '#5AA9E6', facebook: '#7B8FB8', instagram: '#D08A6A', tiktok: '#4FD1C5', rumble: '#9BD35A' };
   var PLATFORM_LABELS = { youtube: 'YouTube', x: 'X', bluesky: 'Bluesky', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', rumble: 'Rumble' };
-  var state = { data: null, episodeFilter: 'all', sortKey: 'published', sortDir: 'desc' };
+  var PERIODS = ['day', 'week', 'month', 'year', 'all'];
+  var NO_PERIOD_DATA = 'No data for this period';
+  var state = { data: null, period: 'all', episodeFilter: 'all', sortKey: 'published', sortDir: 'desc' };
+  var denverFormatter = null;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -29,37 +32,106 @@
   }
   function dateTs(s) { var d = parseDate(s); return d ? d.getTime() : 0; }
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function fmtDate(iso) { var d = parseDate(iso); return d ? MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear() : (iso ? String(iso) : '—'); }
+  function fmtDate(iso) { var localDay = denverDay(iso), d = parseDate(localDay || iso); return d ? MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear() : (iso ? String(iso) : '—'); }
   function fmtDateShort(iso) { var d = parseDate(iso); return d ? MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() : (iso ? String(iso) : '—'); }
   function setText(id, t) { var el = $(id); if (el) el.textContent = t; }
   function showError() { var el = $('dataError'); if (el) el.hidden = false; }
-
-  function renderOverviewExtra(data) {
-    var host = $('summaryExtra');
-    if (!host) return;
-    var tiles = safeArr(safeObj(data.overview).tiles);
-    host.innerHTML = tiles.map(function (t) {
-      var muted = t.text != null;
-      var val = muted ? esc(t.text) : (isNum(t.value) ? esc(fmtNum(t.value)) : '—');
-      return '<div class="summary-card"><p class="summary-label">' + esc(t.label) + '</p>' +
-        '<p class="summary-value' + (muted ? ' summary-value-muted' : '') + '">' + val + '</p>' +
-        '<p class="summary-note">' + esc(t.note || '') + '</p></div>';
-    }).join('');
-    host.hidden = !tiles.length;
+  function selectedPeriod(data) {
+    var periods = safeObj(safeObj(data).periods);
+    return safeObj(periods[state.period] || periods.all);
   }
+  function selectedRange(data) {
+    var range = safeObj(selectedPeriod(data).range);
+    return {
+      start: typeof range.start === 'string' ? range.start : null,
+      end: typeof range.end === 'string' ? range.end : null,
+      label: range.label != null ? String(range.label) : (state.period === 'all' ? 'All time' : '')
+    };
+  }
+  function denverDay(value) {
+    if (value == null || value === '') return null;
+    var text = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    var date = new Date(text);
+    if (isNaN(date.getTime())) return null;
+    try {
+      if (!denverFormatter) {
+        denverFormatter = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' });
+      }
+      if (typeof denverFormatter.formatToParts === 'function') {
+        var values = {};
+        denverFormatter.formatToParts(date).forEach(function (part) { values[part.type] = part.value; });
+        if (values.year && values.month && values.day) return values.year + '-' + values.month + '-' + values.day;
+      }
+      var match = denverFormatter.format(date).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (match) return match[3] + '-' + ('0' + match[1]).slice(-2) + '-' + ('0' + match[2]).slice(-2);
+    } catch (e) {}
+    return null;
+  }
+  function inSelectedPeriod(value, data) {
+    if (state.period === 'all') return true;
+    var day = denverDay(value), range = selectedRange(data || state.data || {});
+    return !!day && (!range.start || day >= range.start) && (!range.end || day <= range.end);
+  }
+  function emptyMessage(allTimeMessage) { return state.period === 'all' ? allTimeMessage : NO_PERIOD_DATA; }
 
-  function renderSummary(data) {
-    var platforms = safeObj(data.platforms), total = 0, has = false, ytViews = null;
-    PLATFORM_ORDER.forEach(function (key) {
-      safeArr(safeObj(platforms[key]).metrics).forEach(function (m) {
-        if (!m) return;
-        if (m.key === 'followers' && isNum(m.value)) { total += m.value; has = true; }
-        if (key === 'youtube' && m.key === 'views' && isNum(m.value)) ytViews = m.value;
-      });
+  var overviewCards = [];
+  var overviewHasRendered = false;
+  function setOverviewValue(el, tile, animate) {
+    if (el._ufAnimation) {
+      cancelAnimationFrame(el._ufAnimation);
+      el._ufAnimation = null;
+    }
+    var next = isNum(tile.value) ? tile.value : null;
+    var previous = isNum(el._ufDisplayValue) ? el._ufDisplayValue : null;
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.classList.toggle('summary-value-muted', next === null);
+    if (next === null) {
+      el._ufDisplayValue = null;
+      el.textContent = tile.text != null ? tile.text : 'No data';
+      return;
+    }
+    if (!animate || previous === null || previous === next || reduced) {
+      el._ufDisplayValue = next;
+      el.textContent = fmtNumFull(next);
+      return;
+    }
+    var start = null;
+    function frame(now) {
+      if (start === null) start = now;
+      var progress = Math.min(1, (now - start) / 700);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      var shown = Math.round(previous + (next - previous) * eased);
+      el._ufDisplayValue = shown;
+      el.textContent = fmtNumFull(shown);
+      if (progress < 1) el._ufAnimation = requestAnimationFrame(frame);
+      else {
+        el._ufAnimation = null;
+        el._ufDisplayValue = next;
+        el.textContent = fmtNumFull(next);
+      }
+    }
+    el._ufAnimation = requestAnimationFrame(frame);
+  }
+  function renderOverview(data) {
+    var host = $('summaryStrip');
+    if (!host) return;
+    var tiles = safeArr(selectedPeriod(data).tiles).slice(0, 6);
+    if (overviewCards.length !== tiles.length) {
+      host.innerHTML = tiles.map(function () {
+        return '<div class="summary-card"><p class="summary-label"></p>' +
+          '<p class="summary-value"></p><p class="summary-note"></p></div>';
+      }).join('');
+      overviewCards = Array.prototype.slice.call(host.querySelectorAll('.summary-card'));
+      overviewHasRendered = false;
+    }
+    tiles.forEach(function (raw, index) {
+      var tile = safeObj(raw), card = overviewCards[index];
+      card.querySelector('.summary-label').textContent = tile.label || '';
+      card.querySelector('.summary-note').textContent = tile.note || '';
+      setOverviewValue(card.querySelector('.summary-value'), tile, overviewHasRendered);
     });
-    setText('sumFollowers', has ? fmtNum(total) : '—');
-    setText('sumYtViews', isNum(ytViews) ? fmtNum(ytViews) : '—');
-    setText('sumPosts', String(Object.keys(data.platforms||{}).reduce(function(t,k){var p=data.platforms[k];var m=((p&&p.metrics)||[]).filter(function(x){return x.key==='posts'||(k==='youtube'&&x.key==='videos');})[0];return t+(m&&m.value!=null?m.value:0);},0)));
+    overviewHasRendered = true;
   }
 
   function statusPill(status) {
@@ -75,18 +147,27 @@
 
   function renderPlatforms(data) {
     var container = $('platformGrid'); if (!container) return;
-    var platforms = safeObj(data.platforms), connectMap = {};
+    var platforms = safeObj(data.platforms), connectMap = {}, periodCards = safeObj(selectedPeriod(data).cards);
     safeArr(data.connectLater).forEach(function (it) { if (it && it.platform) connectMap[it.platform] = safeArr(it.steps); });
     var html = '';
     PLATFORM_ORDER.forEach(function (key) {
       var p = safeObj(platforms[key]), name = p.name || PLATFORM_LABELS[key] || key;
       var handle = p.handle || '', url = p.url || '', status = p.status || 'unavailable';
-      var note = p.note || '', metrics = safeArr(p.metrics), extras = safeObj(p.extras), isConnect = status === 'connect-later';
+      var note = p.note || '', metrics = safeArr(p.metrics), isConnect = status === 'connect-later';
+      if (state.period !== 'all') note = selectedRange(data).label + ': dated period values only; missing metrics have no data for this period.';
       html += '<article class="platform-card' + (isConnect ? ' connect-later' : '') + '"><div class="card-top"><div class="card-title">';
       html += '<h3 class="platform-name">' + esc(name) + '</h3>';
       if (handle) html += '<p class="platform-handle">' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(handle) + '</a>' : esc(handle)) + '</p>';
       html += '</div>' + statusPill(status) + '</div><div class="metrics">';
-      if (!metrics.length) {
+      if (state.period !== 'all') {
+        var card = safeObj(periodCards[key]);
+        [['followers', 'Followers gained'], ['views', key === 'x' ? 'Views / impressions' : 'Views'], ['likes', 'Likes'], ['posts', 'Posts published']].forEach(function (metric) {
+          var value = card[metric[0]], hasValue = isNum(value);
+          html += '<div class="metric"><span class="metric-label">' + esc(metric[1]) + '</span>' +
+            '<span class="metric-value' + (hasValue ? '' : ' is-null period-no-data') + '" title="' + esc(hasValue ? fmtNumFull(value) : NO_PERIOD_DATA) + '">' +
+            (hasValue ? esc(fmtNum(value)) : NO_PERIOD_DATA) + '</span></div>';
+        });
+      } else if (!metrics.length) {
         html += '<div class="metric"><span class="metric-label">Metrics</span><span class="metric-value is-null">—</span><div class="metric-deltas"><span class="delta-note">not available</span></div></div>';
       } else {
         metrics.forEach(function (m) {
@@ -124,8 +205,8 @@
   function renderLineChart(containerId, series, opts) {
     var el = $(containerId); if (!el) return;
     opts = opts || {};
-    var all = []; series.forEach(function (s) { safeArr(s.points).forEach(function (p) { all.push(p); }); });
-    if (!all.length) { el.innerHTML = '<div class="chart-empty">No history yet. More history builds up daily.</div>'; return; }
+    var all = []; series.forEach(function (s) { safeArr(s.points).forEach(function (p) { if (p && isNum(p.value)) all.push(p); }); });
+    if (!all.length) { el.innerHTML = '<div class="chart-empty">' + NO_PERIOD_DATA + '</div>'; return; }
     var W=640,H=280,m={t:18,r:20,b:36,l:58}, iw=W-m.l-m.r, ih=H-m.t-m.b;
     var dates=[], seen={}; all.forEach(function(p){ if(!seen[p.date]){ seen[p.date]=true; dates.push(p.date);} });
     dates.sort(function(a,b){ return dateTs(a)-dateTs(b); });
@@ -155,7 +236,7 @@
     var html=''; series.forEach(function(s){ html += '<span class="legend-item"><span class="legend-swatch" style="background:'+esc(s.color)+'"></span>'+esc(s.name)+'</span>'; }); el.innerHTML=html;
   }
   function renderCharts(data) {
-    var history = safeArr(data.history).slice().sort(function(a,b){ return dateTs(a.date)-dateTs(b.date); });
+    var history = safeArr(data.history).filter(function (h) { return h && inSelectedPeriod(h.date, data); }).slice().sort(function(a,b){ return dateTs(a.date)-dateTs(b.date); });
     var ytPoints=[]; history.forEach(function(h){ var yt=safeObj(h.youtube); if(isNum(yt.views)) ytPoints.push({date:h.date, value:yt.views}); });
     renderLineChart('chartYtViews', [{name:'Views', color:'#E89B2D', points:ytPoints}], {valueLabel:'views'});
     var fSeries=[];
@@ -174,7 +255,7 @@
 
   function renderEpisodes() {
     var data = state.data || {};
-    var filtered = safeArr(data.episodes).filter(function(ep){ return ep && (state.episodeFilter==='all' || ep.type===state.episodeFilter); });
+    var filtered = safeArr(data.episodes).filter(function(ep){ return ep && inSelectedPeriod(ep.published, data) && (state.episodeFilter==='all' || ep.type===state.episodeFilter); });
     var key=state.sortKey, dir=state.sortDir==='asc'?1:-1;
     filtered.sort(function(a,b){
       var av=a[key], bv=b[key], aN=(av==null||av===''), bN=(bv==null||bv==='');
@@ -184,7 +265,7 @@
       return String(av).localeCompare(String(bv), undefined, {sensitivity:'base'})*dir;
     });
     var tbody=$('episodesBody'); if(!tbody) return;
-    if(!filtered.length){ tbody.innerHTML='<tr><td colspan="9" class="empty-cell">No videos to show.</td></tr>'; return; }
+    if(!filtered.length){ tbody.innerHTML='<tr><td colspan="9" class="empty-cell">'+esc(emptyMessage('No videos to show.'))+'</td></tr>'; return; }
     var html='';
     filtered.forEach(function(ep){
       var title=ep.title||'Untitled', url=ep.url||'';
@@ -276,20 +357,27 @@
     if(btn) btn.addEventListener('click', function(){ schedShowHidden=!schedShowHidden; renderUpcoming(data); var b=$('schedToggle'); if(b) b.focus(); });
   }
   function renderXPosts(data){
-    var tbody=$('xPostsBody'); if(!tbody) return; var posts=safeArr(data.xPosts);
-    if(!posts.length){ tbody.innerHTML='<tr><td colspan="6" class="empty-cell">No recent posts.</td></tr>'; return; }
+    var tbody=$('xPostsBody'); if(!tbody) return; var posts=safeArr(data.xPosts).filter(function(p){ return p && inSelectedPeriod(p.at, data); });
+    if(!posts.length){ tbody.innerHTML='<tr><td colspan="6" class="empty-cell">'+esc(emptyMessage('No recent posts.'))+'</td></tr>'; return; }
     var html=''; posts.forEach(function(p){ if(!p) return; html += '<tr><td class="post-date">'+esc(fmtDate(p.at))+'</td><td class="post-text">'+esc(p.text||'')+(p.isReply?'<span class="post-flag">Reply</span>':'')+'</td><td class="num">'+cellNum(p.impressions)+'</td><td class="num">'+cellNum(p.likes)+'</td><td class="num">'+cellNum(p.reposts)+'</td><td class="num">'+cellNum(p.replies)+'</td></tr>'; });
     tbody.innerHTML=html;
   }
   function renderBskyPosts(data){
-    var tbody=$('bskyPostsBody'); if(!tbody) return; var posts=safeArr(data.bskyPosts);
-    if(!posts.length){ tbody.innerHTML='<tr><td colspan="5" class="empty-cell">No recent posts.</td></tr>'; return; }
+    var tbody=$('bskyPostsBody'); if(!tbody) return; var posts=safeArr(data.bskyPosts).filter(function(p){ return p && inSelectedPeriod(p.at, data); });
+    if(!posts.length){ tbody.innerHTML='<tr><td colspan="5" class="empty-cell">'+esc(emptyMessage('No recent posts.'))+'</td></tr>'; return; }
     var html=''; posts.forEach(function(p){ if(!p) return; html += '<tr><td class="post-date">'+esc(fmtDate(p.at))+'</td><td class="post-text">'+esc(p.text||'')+'</td><td class="num">'+cellNum(p.likes)+'</td><td class="num">'+cellNum(p.reposts)+'</td><td class="num">'+cellNum(p.replies)+'</td></tr>'; });
     tbody.innerHTML=html;
   }
 
   function renderTrafficSources(data) {
     var panel = $('trafficPanel'); if (!panel) return;
+    if (state.period !== 'all') {
+      panel.hidden = false;
+      setText('trafficPanelSub', '');
+      var empty = $('trafficBlocks');
+      if (empty) empty.innerHTML = '<p class="traffic-empty period-empty">' + NO_PERIOD_DATA + '</p>';
+      return;
+    }
     var platforms = safeObj(data.platforms);
     var blocks = [];
 
@@ -359,7 +447,7 @@
     var pv = safeObj(data.platformVideos);
     var html = '';
     ['tiktok', 'rumble'].forEach(function (key) {
-      var vids = safeArr(pv[key]);
+      var vids = safeArr(pv[key]).filter(function(v){ return v && inSelectedPeriod(v.published, data); });
       var name = PLATFORM_LABELS[key];
       function nd(v) { return isNum(v) ? esc(v.toLocaleString('en-US')) : '<span class="muted">No data</span>'; }
       var rows = '';
@@ -369,16 +457,60 @@
         var title = url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(v.title || 'Untitled') + '</a>' : esc(v.title || 'Untitled');
         rows += '<tr><td class="post-text">' + title + '</td><td>' + (v.kind ? '<span class="type-badge">' + esc(v.kind) + '</span>' : '<span class="muted">No data</span>') + '</td><td class="post-date">' + (v.published ? esc(fmtDate(v.published)) : '<span class="muted">No data</span>') + '</td><td class="num">' + nd(v.views) + '</td><td class="num">' + nd(v.likes) + '</td><td class="num">' + nd(v.comments) + '</td></tr>';
       });
-      if (!rows) rows = '<tr><td colspan="6" class="empty-cell">No data</td></tr>';
+      if (!rows) rows = '<tr><td colspan="6" class="empty-cell">' + esc(emptyMessage('No data')) + '</td></tr>';
       html += '<article class="panel"><div class="panel-head"><h3>' + esc(name) + '</h3><p class="panel-sub">Videos listed on ' + esc(name) + ', most views first</p></div>' +
         '<div class="table-wrap" tabindex="0"><table class="data-table compact"><thead><tr><th>Title</th><th>Type</th><th>Published</th><th class="num">Views</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead><tbody>' + rows + '</tbody></table></div></article>';
     });
     host.innerHTML = html;
   }
 
+  function updatePeriodControls(data) {
+    var range = selectedRange(data || {});
+    document.querySelectorAll('.bucket-btn[data-period]').forEach(function (btn) {
+      var active = btn.getAttribute('data-period') === state.period;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    setText('periodRangeLabel', range.label);
+  }
+  function emitPeriodChange(range) {
+    var detail = { period: state.period, range: { start: range.start, end: range.end, label: range.label } };
+    var event;
+    if (typeof window.CustomEvent === 'function') event = new window.CustomEvent('uf:periodchange', { detail: detail });
+    else {
+      event = document.createEvent('CustomEvent');
+      event.initCustomEvent('uf:periodchange', false, false, detail);
+    }
+    window.dispatchEvent(event);
+  }
+  function renderPeriod(data) {
+    var range = selectedRange(data);
+    updatePeriodControls(data);
+    renderOverview(data);
+    renderPlatforms(data);
+    renderTrafficSources(data);
+    renderCharts(data);
+    renderEpisodes();
+    renderUpcoming(data);
+    renderXPosts(data);
+    renderBskyPosts(data);
+    renderPlatformVideos(data);
+    emitPeriodChange(range);
+  }
+  function selectPeriod(period) {
+    if (PERIODS.indexOf(period) === -1) return;
+    state.period = period;
+    if (state.data) renderPeriod(state.data);
+    else updatePeriodControls({});
+  }
+  function bindPeriodFilter() {
+    document.querySelectorAll('.bucket-btn[data-period]').forEach(function (btn) {
+      btn.addEventListener('click', function () { selectPeriod(btn.getAttribute('data-period') || 'all'); });
+    });
+  }
   function renderAll(data){
     state.data=data; setText('generatedLabel', data.generatedLabel || (data.generatedAt ? fmtDate(data.generatedAt) : 'not available'));
-    renderSummary(data); renderOverviewExtra(data); renderPlatforms(data); renderTrafficSources(data); renderCharts(data); renderEpisodes(); renderUpcoming(data); renderXPosts(data); renderBskyPosts(data); renderPlatformVideos(data);
+    renderPeriod(data);
   }
   var REC_URL = './data/recommendations.json';
   function recDecision(v){ var s=String(v||'').trim().toLowerCase(); return s==='approved'?'approved':(s==='denied'?'denied':(s==='pending'?'pending':'unknown')); }
@@ -441,14 +573,15 @@
   }
 
   function init(){
-    bindFilters(); bindTableSort();
+    bindPeriodFilter(); bindFilters(); bindTableSort();
     loadRecommendation(); // separate fetch; failure must not trigger the page error
     fetch(DATA_URL, { cache: 'no-store' })
       .then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); })
       .then(function(data){ renderAll(safeObj(data)); })
       .catch(function(err){
         console.error('Failed to load stats:', err); showError();
-        setText('generatedLabel','not available'); setText('sumFollowers','—'); setText('sumYtViews','—'); setText('sumPosts','—');
+        setText('generatedLabel','not available');
+        $('summaryStrip').innerHTML='<div class="panel period-empty">No data loaded.</div>';
         $('platformGrid').innerHTML='<div class="panel" style="padding:20px;color:#8FA3BF;">No data loaded.</div>';
         $('chartYtViews').innerHTML='<div class="chart-empty">No data loaded.</div>';
         $('chartFollowers').innerHTML='<div class="chart-empty">No data loaded.</div>';

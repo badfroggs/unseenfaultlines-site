@@ -2,7 +2,7 @@
   "use strict";
 
   var DATA_URL = "data/charts.json";
-  var state = { data: null, bucket: "daily", charts: {} };
+  var state = { data: null, period: "all", range: { start: null, end: null, label: "All time" }, charts: {} };
 
   function byId(id) { return document.getElementById(id); }
 
@@ -22,40 +22,22 @@
     return months[d.getUTCMonth()] + " " + d.getUTCFullYear();
   }
 
-  function isoWeekStart(date) {
-    // date is UTC midnight
-    var d = new Date(date.getTime());
-    var day = d.getUTCDay(); // 0 Sun .. 6 Sat
-    var diff = (day === 0 ? -6 : 1 - day); // to Monday
-    d.setUTCDate(d.getUTCDate() + diff);
-    return d;
-  }
-
   function periodKey(dateStr, bucket) {
     var d = parseISODate(dateStr);
     if (!d) return null;
     if (bucket === "daily") {
       return { key: dateStr, label: fmtShortMonthDay(d), sort: dateStr };
     }
-    if (bucket === "weekly") {
-      var ws = isoWeekStart(d);
-      var key = ws.toISOString().slice(0, 10);
-      return { key: "W:" + key, label: fmtShortMonthDay(ws), sort: key };
-    }
     if (bucket === "monthly") {
       var y = d.getUTCFullYear();
       var m = d.getUTCMonth();
-      var key = y + "-" + String(m + 1).padStart(2, "0");
+      var key = y + "-" + ("0" + (m + 1)).slice(-2);
       return { key: "M:" + key, label: fmtMonthYear(d), sort: key + "-01" };
-    }
-    if (bucket === "yearly") {
-      var yy = String(d.getUTCFullYear());
-      return { key: "Y:" + yy, label: yy, sort: yy + "-01-01" };
     }
     return null;
   }
 
-  function aggregate(data, metricKey, bucket) {
+  function aggregate(data, metricKey, bucket, range, period) {
     var metric = (data.metrics || {})[metricKey] || {};
     var kind = metric.kind || "flow";
     var sites = data.sites || [];
@@ -65,6 +47,10 @@
 
     for (var i = 0; i < days.length; i++) {
       var day = days[i];
+      if (period !== "all" && range) {
+        if (range.start && day.date < range.start) continue;
+        if (range.end && day.date > range.end) continue;
+      }
       var pk = periodKey(day.date, bucket);
       if (!pk) continue;
       var b = bucketMap[pk.key];
@@ -95,9 +81,6 @@
     }
 
     buckets.sort(function (a, b) { return a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0; });
-    // Long ranges: Daily shows the last 90 days, Weekly the last 52 weeks (YouTube history starts in 2012).
-    var limit = bucket === "daily" ? 90 : bucket === "weekly" ? 52 : 0;
-    if (limit && buckets.length > limit) buckets = buckets.slice(buckets.length - limit);
     var labels = [];
     for (var bi = 0; bi < buckets.length; bi++) labels.push(buckets[bi].label);
 
@@ -225,6 +208,42 @@
     state.charts = {};
   }
 
+  function hasNumericPoints(agg) {
+    for (var i = 0; i < agg.series.length; i++) {
+      var values = agg.series[i].values;
+      for (var j = 0; j < values.length; j++) {
+        if (typeof values[j] === "number" && isFinite(values[j])) return true;
+      }
+    }
+    return false;
+  }
+
+  function setChartEmpty(canvasId, empty) {
+    var canvas = byId(canvasId);
+    if (!canvas || !canvas.parentNode) return;
+    var box = canvas.parentNode;
+    var message = box.querySelector(".chart-box-empty");
+    if (empty) {
+      canvas.hidden = true;
+      box.classList.add("has-empty");
+      if (!message) {
+        message = document.createElement("div");
+        message.className = "chart-empty chart-box-empty";
+        box.appendChild(message);
+      }
+      message.textContent = "No data for this period";
+    } else {
+      canvas.hidden = false;
+      box.classList.remove("has-empty");
+      if (message) message.parentNode.removeChild(message);
+    }
+  }
+
+  function resetChartDisplays() {
+    var ids = ["chartViewsLine", "chartViewsBar", "chartSubsLine", "chartSubsBar", "chartLikesLine", "chartLikesBar"];
+    for (var i = 0; i < ids.length; i++) setChartEmpty(ids[i], false);
+  }
+
   function renderNotes(data) {
     var map = { views: "notes-views", subscribers: "notes-subscribers", likes: "notes-likes" };
     for (var k in map) {
@@ -239,19 +258,35 @@
   function renderCharts() {
     var data = state.data;
     if (!data) return;
-    var bucket = state.bucket;
+    var bucket = (state.period === "year" || state.period === "all") ? "monthly" : "daily";
     destroyCharts();
+    resetChartDisplays();
 
-    var views = aggregate(data, "views", bucket);
-    var subs = aggregate(data, "subscribers", bucket);
-    var likes = aggregate(data, "likes", bucket);
+    var views = aggregate(data, "views", bucket, state.range, state.period);
+    var subs = aggregate(data, "subscribers", bucket, state.range, state.period);
+    var likes = aggregate(data, "likes", bucket, state.range, state.period);
 
-    state.charts.viewsLine = makeLineChart("chartViewsLine", views);
-    state.charts.viewsBar = makeBarChart("chartViewsBar", views);
-    state.charts.subsLine = makeLineChart("chartSubsLine", subs);
-    state.charts.subsBar = makeBarChart("chartSubsBar", subs);
-    state.charts.likesLine = makeLineChart("chartLikesLine", likes);
-    state.charts.likesBar = makeBarChart("chartLikesBar", likes);
+    if (hasNumericPoints(views)) {
+      state.charts.viewsLine = makeLineChart("chartViewsLine", views);
+      state.charts.viewsBar = makeBarChart("chartViewsBar", views);
+    } else {
+      setChartEmpty("chartViewsLine", true);
+      setChartEmpty("chartViewsBar", true);
+    }
+    if (hasNumericPoints(subs)) {
+      state.charts.subsLine = makeLineChart("chartSubsLine", subs);
+      state.charts.subsBar = makeBarChart("chartSubsBar", subs);
+    } else {
+      setChartEmpty("chartSubsLine", true);
+      setChartEmpty("chartSubsBar", true);
+    }
+    if (hasNumericPoints(likes)) {
+      state.charts.likesLine = makeLineChart("chartLikesLine", likes);
+      state.charts.likesBar = makeBarChart("chartLikesBar", likes);
+    } else {
+      setChartEmpty("chartLikesLine", true);
+      setChartEmpty("chartLikesBar", true);
+    }
 
     renderNotes(data);
   }
@@ -263,32 +298,22 @@
     el.style.color = isError ? "#F2A6A6" : "#8FA3BF";
   }
 
-  function setActiveBucket(bucket) {
-    state.bucket = bucket;
-    var btns = document.querySelectorAll(".bucket-btn[data-bucket]");
-    for (var i = 0; i < btns.length; i++) {
-      var b = btns[i];
-      var on = b.getAttribute("data-bucket") === bucket;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
-    }
-  }
-
-  function wireToggle() {
-    var btns = document.querySelectorAll(".bucket-btn[data-bucket]");
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].addEventListener("click", function (e) {
-        var bucket = e.currentTarget.getAttribute("data-bucket");
-        if (!bucket || bucket === state.bucket) return;
-        setActiveBucket(bucket);
-        renderCharts();
-      });
-    }
+  function onPeriodChange(event) {
+    var detail = event.detail || {};
+    var period = detail.period;
+    if (["day", "week", "month", "year", "all"].indexOf(period) === -1) return;
+    var range = detail.range || {};
+    state.period = period;
+    state.range = {
+      start: typeof range.start === "string" ? range.start : null,
+      end: typeof range.end === "string" ? range.end : null,
+      label: range.label != null ? String(range.label) : ""
+    };
+    renderCharts();
   }
 
   function load() {
-    wireToggle();
-    setActiveBucket(state.bucket);
+    window.addEventListener("uf:periodchange", onPeriodChange);
     if (typeof Chart === "undefined") {
       setStatus("Charts could not load (chart library missing).", true);
       return;
