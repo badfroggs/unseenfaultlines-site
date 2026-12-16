@@ -1,15 +1,9 @@
-﻿---
-import { getCollection } from 'astro:content';
+---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import EpisodeCard from '../../components/EpisodeCard.astro';
+import { getPublicEpisodes } from '../../lib/episodes';
 
-const episodes = (await getCollection('episodes'))
-  .filter((e) => e.data.privacy === 'public')
-  .sort((a, b) => {
-    const da = a.data.published_at ? new Date(a.data.published_at).getTime() : 0;
-    const db = b.data.published_at ? new Date(b.data.published_at).getTime() : 0;
-    return db - da;
-  });
+const episodes = await getPublicEpisodes();
 ---
 <BaseLayout
   title="Episodes"
@@ -35,6 +29,7 @@ const episodes = (await getCollection('episodes'))
             publishedAt={ep.data.published_at}
             durationSec={ep.data.duration_sec}
             summary={ep.data.summary}
+            num={ep.num}
           />
         ))}
       </div>

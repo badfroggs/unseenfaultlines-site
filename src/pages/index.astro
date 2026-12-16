@@ -1,16 +1,10 @@
-﻿---
-import { getCollection } from 'astro:content';
+---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import EpisodeCard from '../components/EpisodeCard.astro';
+import { getPublicEpisodes } from '../lib/episodes';
 import { formatDate, formatDuration, youtubeEmbedUrl } from '../utils';
 
-const all = (await getCollection('episodes'))
-  .filter((e) => e.data.privacy === 'public')
-  .sort((a, b) => {
-    const da = a.data.published_at ? new Date(a.data.published_at).getTime() : 0;
-    const db = b.data.published_at ? new Date(b.data.published_at).getTime() : 0;
-    return db - da;
-  });
+const all = await getPublicEpisodes();
 
 const [featured, ...rest] = all;
 const latest = rest.slice(0, 6);
@@ -24,7 +18,7 @@ const latest = rest.slice(0, 6);
     <section class="hero" aria-label="Featured episode">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">The Public Record</p>
+          <p class="eyebrow">The Public Record &middot; <span class="ep-num">E{featured.num}</span></p>
           <div class="meta">
             {featured.data.published_at && <span>{formatDate(featured.data.published_at)}</span>}
             <span class="sep" aria-hidden="true">/</span>
@@ -72,6 +66,7 @@ const latest = rest.slice(0, 6);
               publishedAt={ep.data.published_at}
               durationSec={ep.data.duration_sec}
               summary={ep.data.summary}
+              num={ep.num}
             />
           ))}
         </div>

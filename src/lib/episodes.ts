@@ -1,0 +1,26 @@
+import { getCollection, type CollectionEntry } from 'astro:content';
+import shortsData from '../data/shorts.json';
+
+export type Episode = CollectionEntry<'episodes'>;
+export interface Short { id: string; title: string; published_at: string | null }
+
+const time = (e: Episode) => (e.data.published_at ? new Date(e.data.published_at).getTime() : 0);
+
+/** Public episodes, newest first, each with its public episode number (E1 = oldest public release). */
+export async function getPublicEpisodes(): Promise<(Episode & { num: number })[]> {
+  const asc = (await getCollection('episodes'))
+    .filter((e) => e.data.privacy === 'public')
+    .sort((a, b) => time(a) - time(b) || a.data.slug.localeCompare(b.data.slug));
+  return asc.map((e, i) => Object.assign(e, { num: i + 1 })).reverse();
+}
+
+export function episodeLabel(num: number): string {
+  return `E${num}`;
+}
+
+/** This episode's public YouTube Shorts (from src/data/shorts.json, written by scripts/sync-shorts.py). */
+export function shortsFor(key: string): Short[] {
+  return ((shortsData as Record<string, Short[]>)[key] ?? []).slice();
+}
+
+export const isDevSite = import.meta.env.PUBLIC_DEV_SITE === '1';
