@@ -696,7 +696,7 @@
       setTimeout(() => {
         level.classList.remove("level-enter");
         level.querySelectorAll(".returning").forEach(node => node.classList.remove("returning"));
-      }, 900);
+      }, 1220);
     }
   }
 
@@ -719,11 +719,11 @@
       shard.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
       shard.style.setProperty("--dy", `${Math.sin(angle) * distance}px`);
       shard.style.setProperty("--rot", `${Math.round((Math.random() - .5) * 700)}deg`);
-      shard.style.animationDelay = `${Math.random() * 45}ms`;
+      shard.style.animationDelay = `${Math.random() * 60}ms`;
       burst.append(shard);
     }
     fxLayer.append(burst);
-    setTimeout(() => burst.remove(), 950);
+    setTimeout(() => burst.remove(), 1300);
   }
 
   async function forward(nextPath, wrap) {
@@ -746,14 +746,14 @@
     wrap.classList.add("selected");
     setActiveConnector(oldLevel, wrap.dataset.nodeKey, true);
 
-    await wait(600);
+    await wait(810);
     if (token !== navigationToken) return;
     burstAt(wrap);
     oldLevel.classList.add("burst-leave");
-    await wait(150);
+    await wait(200);
     if (token !== navigationToken) return;
     render(nextPath, { enter: true });
-    await wait(650);
+    await wait(880);
     if (token !== navigationToken) return;
     busy = false;
   }
@@ -773,10 +773,10 @@
     const origin = origins.get(pathKey(currentPath)) || { x: stage.clientWidth / 2, y: stage.clientHeight / 2 };
     oldLevel.style.transformOrigin = `${origin.x}px ${origin.y}px`;
     oldLevel.classList.add("reverse-out");
-    await wait(410);
+    await wait(555);
     if (token !== navigationToken) return;
     render(targetPath, { enter: true, returnKey });
-    await wait(500);
+    await wait(675);
     if (token !== navigationToken) return;
     busy = false;
   }

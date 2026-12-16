@@ -214,7 +214,7 @@
       align-items: center;
       justify-content: center;
       text-align: center;
-      transition: transform .6s cubic-bezier(.2,.8,.2,1), border-color .2s, box-shadow .25s, background .25s;
+      transition: transform .81s cubic-bezier(.2,.8,.2,1), border-color .2s, box-shadow .25s, background .25s;
     }
     button.map-node { cursor: pointer; }
     button.map-node:hover {
@@ -246,7 +246,7 @@
     .site-node .node-title { max-width: 176px; font-size: 20px; line-height: 1.05; text-transform: lowercase; letter-spacing: .01em; white-space: nowrap; }
     .site-logo { width: 74px; height: auto; margin-bottom: 8px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
     .brand-logo { height: 30px; width: auto; display: block; }
-    .pulse-ring.two { animation-delay: 1.2s; }
+    .pulse-ring.two { animation-delay: 1.62s; }
     .site-node .node-subtitle { color: var(--amber); }
     .pulse-ring {
       position: absolute;
@@ -256,7 +256,7 @@
       pointer-events: none;
       border-width: 3px;
       box-shadow: 0 0 18px rgba(232,155,45,.55);
-      animation: pulseRing 2.4s cubic-bezier(.2,.55,.35,1) infinite;
+      animation: pulseRing 3.24s cubic-bezier(.2,.55,.35,1) infinite;
     }
     .root-level.has-selection .pulse-ring { animation: none; opacity: 0; }
     @keyframes pulseRing {
@@ -526,7 +526,7 @@
       border-radius: 50%;
       background: radial-gradient(circle, #FFF 0%, rgba(255,255,255,.9) 12%, rgba(245,166,35,.7) 32%, rgba(232,155,45,0) 70%);
       transform: translate(-50%,-50%) scale(.2);
-      animation: flashOut .48s ease-out forwards;
+      animation: flashOut .65s ease-out forwards;
     }
     .shockwave {
       position: absolute;
@@ -536,14 +536,14 @@
       border-radius: 50%;
       box-shadow: 0 0 18px rgba(232,155,45,.45), inset 0 0 14px rgba(255,255,255,.2);
       transform: translate(-50%,-50%) scale(.35);
-      animation: shockOut .72s cubic-bezier(.12,.65,.22,1) forwards;
+      animation: shockOut .97s cubic-bezier(.12,.65,.22,1) forwards;
     }
     .shard {
       position: absolute;
       left: 0; top: 0;
       clip-path: polygon(50% 0, 100% 100%, 0 78%);
       transform: translate(-50%,-50%);
-      animation: shardFly .68s cubic-bezier(.1,.62,.25,1) forwards;
+      animation: shardFly .92s cubic-bezier(.1,.62,.25,1) forwards;
     }
     @keyframes flashOut {
       0% { transform: translate(-50%,-50%) scale(.2); opacity: 1; }
@@ -559,12 +559,12 @@
       100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(.12); opacity: 0; }
     }
     .has-selection .node-wrap:not(.selected) { opacity: .38; transition: opacity .45s; }
-    .burst-leave { opacity: 0; transition: opacity .18s ease-out; pointer-events: none; }
-    .level-enter { animation: levelIn .42s ease-out both; }
-    .level-enter .node-wrap { animation: childIn .42s cubic-bezier(.18,.8,.24,1) both; animation-delay: calc(55ms + var(--i) * 20ms); }
+    .burst-leave { opacity: 0; transition: opacity .24s ease-out; pointer-events: none; }
+    .level-enter { animation: levelIn .57s ease-out both; }
+    .level-enter .node-wrap { animation: childIn .57s cubic-bezier(.18,.8,.24,1) both; animation-delay: calc(74ms + var(--i) * 27ms); }
     .level-enter .source-card, .level-enter .branch-panel, .level-enter .episode-core, .level-enter .group-heading {
-      animation: panelIn .42s ease-out both;
-      animation-delay: calc(45ms + var(--i) * 24ms);
+      animation: panelIn .57s ease-out both;
+      animation-delay: calc(61ms + var(--i) * 32ms);
     }
     @keyframes levelIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes childIn {
@@ -572,8 +572,8 @@
       to { opacity: 1; transform: translate(-50%,-50%) scale(1); }
     }
     @keyframes panelIn { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
-    .reverse-out { animation: none !important; transform: scale(.07); opacity: 0; pointer-events: none; transition: transform .46s cubic-bezier(.55,.05,.8,.4), opacity .36s ease-in; }
-    .returning .map-node { animation: nodeReturn .5s cubic-bezier(.2,.75,.25,1) both; }
+    .reverse-out { animation: none !important; transform: scale(.07); opacity: 0; pointer-events: none; transition: transform .62s cubic-bezier(.55,.05,.8,.4), opacity .49s ease-in; }
+    .returning .map-node { animation: nodeReturn .68s cubic-bezier(.2,.75,.25,1) both; }
     @keyframes nodeReturn { from { transform: scale(1.6); filter: brightness(1.8); } to { transform: scale(1); filter: brightness(1); } }
 
     @media (max-width: 1050px) {
