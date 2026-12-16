@@ -779,7 +779,7 @@
       burst.append(shard);
     }
     fxLayer.append(burst);
-    setTimeout(() => burst.remove(), 1300);
+    setTimeout(() => burst.remove(), 2100);
   }
 
   async function forward(nextPath, wrap) {

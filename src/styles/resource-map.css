@@ -526,7 +526,7 @@
       border-radius: 50%;
       background: radial-gradient(circle, #FFF 0%, rgba(255,255,255,.9) 12%, rgba(245,166,35,.7) 32%, rgba(232,155,45,0) 70%);
       transform: translate(-50%,-50%) scale(.2);
-      animation: flashOut .65s ease-out forwards;
+      animation: flashOut .65s ease-out forwards, flashFade 1.01s ease-out forwards;
     }
     .shockwave {
       position: absolute;
@@ -536,27 +536,41 @@
       border-radius: 50%;
       box-shadow: 0 0 18px rgba(232,155,45,.45), inset 0 0 14px rgba(255,255,255,.2);
       transform: translate(-50%,-50%) scale(.35);
-      animation: shockOut .97s cubic-bezier(.12,.65,.22,1) forwards;
+      animation: shockOut .97s cubic-bezier(.12,.65,.22,1) forwards, shockFade 1.94s ease-out forwards;
     }
     .shard {
       position: absolute;
       left: 0; top: 0;
       clip-path: polygon(50% 0, 100% 100%, 0 78%);
       transform: translate(-50%,-50%);
-      animation: shardFly .92s cubic-bezier(.1,.62,.25,1) forwards;
+      animation: shardFly .92s cubic-bezier(.1,.62,.25,1) forwards, shardFade 1.84s ease-out forwards;
     }
+    /* Burst motion keeps its original timing; only the opacity fade-out is ~2x longer. */
     @keyframes flashOut {
-      0% { transform: translate(-50%,-50%) scale(.2); opacity: 1; }
-      45% { transform: translate(-50%,-50%) scale(1.25); opacity: .95; }
-      100% { transform: translate(-50%,-50%) scale(2); opacity: 0; }
+      0% { transform: translate(-50%,-50%) scale(.2); }
+      45% { transform: translate(-50%,-50%) scale(1.25); }
+      100% { transform: translate(-50%,-50%) scale(2); }
+    }
+    @keyframes flashFade {
+      0% { opacity: 1; }
+      29% { opacity: .95; }
+      100% { opacity: 0; }
     }
     @keyframes shockOut {
-      0% { transform: translate(-50%,-50%) scale(.35); opacity: 1; }
-      100% { transform: translate(-50%,-50%) scale(5.2); opacity: 0; }
+      0% { transform: translate(-50%,-50%) scale(.35); }
+      100% { transform: translate(-50%,-50%) scale(5.2); }
+    }
+    @keyframes shockFade {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
     }
     @keyframes shardFly {
-      0% { transform: translate(-50%,-50%) rotate(0deg) scale(1); opacity: 1; }
-      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(.12); opacity: 0; }
+      0% { transform: translate(-50%,-50%) rotate(0deg) scale(1); }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(.12); }
+    }
+    @keyframes shardFade {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
     }
     .has-selection .node-wrap:not(.selected) { opacity: .38; transition: opacity .45s; }
     .burst-leave { opacity: 0; transition: opacity .24s ease-out; pointer-events: none; }
