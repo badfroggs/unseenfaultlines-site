@@ -1,0 +1,92 @@
+{
+ "key": "camp-fire-main",
+ "video_id": "MvIQ4VbYNfA",
+ "title": "The 1921 Hook Above Paradise",
+ "slug": "the-1921-hook-above-paradise",
+ "privacy": "public",
+ "publish_at": null,
+ "published_at": "2026-12-16T16:00:12Z",
+ "duration_sec": 405,
+ "duration_iso": "PT6M45S",
+ "summary": [
+  "At 6:15 a.m. on November 8, 2018, a power line above California's Feather River Canyon went dead. By 6:33, there was a fire below Tower 27/222. Part of the hardware on that tower had been in service since 1921.",
+  "This episode goes to the public record: the Butte County District Attorney's Camp Fire report, Cal Fire's incident record, the National Weather Service and NIST reports on the fire, PG&E's own filings in federal court, the plea agreement, and the Fire Victim Trust. Every source is linked below."
+ ],
+ "chapters": [
+  {
+   "t": 0,
+   "label": "0:00",
+   "title": "6:15 a.m."
+  },
+  {
+   "t": 42,
+   "label": "0:42",
+   "title": "The line and the hook"
+  },
+  {
+   "t": 99,
+   "label": "1:39",
+   "title": "The wind that morning"
+  },
+  {
+   "t": 133,
+   "label": "2:13",
+   "title": "The fire starts"
+  },
+  {
+   "t": 161,
+   "label": "2:41",
+   "title": "How fast it moved"
+  },
+  {
+   "t": 215,
+   "label": "3:35",
+   "title": "What the records show"
+  },
+  {
+   "t": 253,
+   "label": "4:13",
+   "title": "Repairs that waited"
+  },
+  {
+   "t": 298,
+   "label": "4:58",
+   "title": "The plea and the fine"
+  },
+  {
+   "t": 332,
+   "label": "5:32",
+   "title": "Who was paid"
+  },
+  {
+   "t": 370,
+   "label": "6:10",
+   "title": "After the fire"
+  }
+ ],
+ "sources": [
+  "- Butte County District Attorney, The Camp Fire Public Report (June 16, 2020): https://www.buttecounty.net/DocumentCenter/View/1881/Camp-Fire-Public-Report---Summary-of-the-Camp-Fire-Investigation-PDF",
+  "- Cal Fire, Camp Fire incident page: https://www.fire.ca.gov/incidents/2018/11/8/camp-fire/",
+  "- National Weather Service, Service Assessment: November 2018 Camp Fire: https://www.weather.gov/media/publications/assessments/sa1162SignedReport.pdf",
+  "- NIST Technical Note 2252, A Case Study of the Camp Fire - Fire Progression Timeline: https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.2252.pdf",
+  "- CPUC Safety and Enforcement Division, Camp Fire incident investigation report (Nov 8, 2019): https://www.cpuc.ca.gov/-/media/cpuc-website/industries-and-topics/documents/wildfire/staff-investigations/i1906015-appendix-a-sed-camp-fire-investigation-report-redacted.pdf",
+  "- PG&E response to the court, US v. PG&E, N.D. Cal. CR 14-175 WHA, Doc 1128 (Dec 19, 2019): https://www.courthousenews.com/wp-content/uploads/2019/12/PGECHook-RESPONSE.pdf",
+  "- PG&E supplemental response, US v. PG&E, Doc 1090 (Aug 16, 2019): https://storage.courtlistener.com/recap/gov.uscourts.cand.276096/gov.uscourts.cand.276096.1090.0_1.pdf",
+  "- Plea agreement, People v. PG&E, Butte County case 20CF01422 (SEC Exhibit 10.1): https://www.sec.gov/Archives/edgar/data/1004980/000095015720000421/ex10-1.htm",
+  "- PG&E Corporation 2020 Form 10-K: https://www.sec.gov/Archives/edgar/data/1004980/000100498021000007/pcg-20201231.htm",
+  "- Fire Victim Trust (figures as of Oct 31, 2026): https://www.firevictimtrust.com/"
+ ],
+ "transcript": [
+  "At 6:15 on the morning of November 8, 2018, a power line above California's Feather River Canyon went dead. By 6:33, there was a fire below one of its towers. Most of us pass under power lines every day and never think about what holds them up. On that tower, part of the hardware had been in service since 1921. It's 6:15 in the morning. You're driving Highway 70 under that line, the river loud beside the road. The records show no routine climb of that tower was required after 1995.",
+  "What follows is a simulation of that morning, built from the public record. The line is called Caribou-Palermo. It carries 115,000 volts through the canyon on steel towers. Its canyon section was built between 1919 and 1921, and PG&E has owned it since 1930. Tower 27/222 stands above Pulga Road, near Camp Creek Road. On its arms, iron C-hooks hold strings of insulators, and the insulators carry the wire. A hook like that is never still. It moves, and metal wears against metal.",
+  "Investigators later found the original holes on this tower's arms worn into a keyhole shape, with plates bolted on to replace them. The hook beside the one that broke had a worn channel of its own. PG&E later told a federal judge that hook had lost roughly 30 percent of its metal. At 4:13 that morning, the Jarbo Gap weather station recorded a gust of 52 miles per hour. The Weather Service later described low humidity, historically dry fuels, and strong, gusty winds.",
+  "It's still dark. The wind is shaking your window glass. Above the canyon, a hook that's been hanging there since 1921 is taking that wind. The District Attorney's report says PG&E itself had little or no information about the 97-year-old conductor and the hooks. At 6:15, PG&E's grid control center logged an interruption on the line. A hook had worn through and broken. The DA's report says the live line swung against the steel tower and showered molten metal onto the grass and brush below.",
+  "At about 6:20, a PG&E employee driving on Highway 70 saw a bright light above a ridgeline. By 6:33, the ground beneath the tower was burning. The sky outside your kitchen window turns orange. What's in your hands when you walk out the door? The Weather Service says the fire moved 7.8 miles in its first 45 minutes. The DA's report says it reached Concow within an hour, and Paradise, seven miles from where it started, in less than an hour and a half.",
+  "Before 8:30, federal researchers counted 30 spot fires in Paradise, some 2.1 miles into town. Evacuation orders went out zone by zone. In all, about 40,000 people had to leave. The fire burned for 17 days. It burned 153,336 acres and destroyed 18,804 structures, according to Cal Fire. Eighty-five people died. What the records show. Under a 1987 PG&E policy, crews were to climb a share of these towers each year, so every tower would be climbed at least once every 20 years.",
+  "Records from before 2000 aren't available, so the DA's report says it's unknown whether this tower was ever climbed under that policy. In 1995, routine climbing inspections ended. After that, towers were climbed only when something triggered it. PG&E told the federal court it never inspected this tower by drone before the fire. It's evening on your back deck, and the line over the roof hums in the wind. PG&E's own manual set 12 months to fix a hook that had lost 30 to 50 percent of its metal, PG&E told the court.",
+  "On this line, a 2009 inspection flagged bad connectors on 85 towers. Their repair forms were marked Priority F, a code the DA says did not exist until 2011. The connectors were replaced in 2016. The DA's report says almost seven years had passed. In 2018, a PG&E lab scientist put the useful life of these hanger plates at 97 to 100 years. The DA's report says that report was not distributed through the company. In June 2020, PG&E pleaded guilty to 84 counts of involuntary manslaughter and one count of unlawfully causing a fire.",
+  "The DA wrote that PG&E, as a corporation, could not be jailed, and had said it would decline probation. \"The only punishment available to the court is to fine PG&E.\" The agreed fine and penalty was not more than $3,486,950, plus $500,000 to repay the cost of the investigation. Months later, you stand where your house was, with ash on your shoes and keys that open nothing. Through its bankruptcy, PG&E funded a Fire Victim Trust of 13.5 billion dollars, half of it in PG&E stock.",
+  "The trust also covers fires from 2015 and 2017. As of October 2026, it reports 19.57 billion dollars awarded and 13.96 billion paid. Its final payment brought claimants to 71.25 percent, about 71 cents of every dollar awarded. After the fire, PG&E says its crews climbed or flew drones over about 50,000 transmission structures in high fire-threat areas, and found over 50,000 conditions, including wear on C-hooks. It told the federal court in 2019 that the Caribou-Palermo line had been permanently de-energized.",
+  "Every source is linked in the description. What's hanging on the pole outside your window tonight, and does anyone know how old it is?"
+ ]
+}
