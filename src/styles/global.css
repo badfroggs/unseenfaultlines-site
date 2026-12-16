@@ -954,3 +954,5 @@ details.transcript summary:hover { color: var(--amber); }
 .short-card:hover .short-title { color: #F5A623; }
 .short-card:hover .short-thumb { border-color: rgba(232,155,45,.6); }
 
+.episode-code { margin: -.35rem 0 1rem; font-size: 1.05rem; letter-spacing: .12em; }
+.short-code { display: block; margin-top: 3px; font-size: 11px; letter-spacing: .08em; }

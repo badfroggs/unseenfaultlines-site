@@ -15,7 +15,12 @@ export async function getPublicEpisodes(): Promise<(Episode & { num: number })[]
 }
 
 export function episodeLabel(num: number): string {
-  return `E${num}`;
+  return 'E' + String(num).padStart(4, '0');
+}
+
+/** Short code, e.g. E0001-S01: the episode code plus the Short's 2-digit place in that episode's list. */
+export function shortCode(epNum: number, index: number): string {
+  return episodeLabel(epNum) + '-S' + String(index + 1).padStart(2, '0');
 }
 
 /** This episode's public YouTube Shorts (from src/data/shorts.json, written by scripts/sync-shorts.py). */

@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import EpisodeCard from '../components/EpisodeCard.astro';
-import { getPublicEpisodes } from '../lib/episodes';
+import { getPublicEpisodes, episodeLabel } from '../lib/episodes';
 import { formatDate, formatDuration, youtubeEmbedUrl } from '../utils';
 
 const all = await getPublicEpisodes();
@@ -18,7 +18,7 @@ const latest = rest.slice(0, 6);
     <section class="hero" aria-label="Featured episode">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">The Public Record &middot; <span class="ep-num">E{featured.num}</span></p>
+          <p class="eyebrow">The Public Record &middot; <span class="ep-num">{episodeLabel(featured.num)}</span></p>
           <div class="meta">
             {featured.data.published_at && <span>{formatDate(featured.data.published_at)}</span>}
             <span class="sep" aria-hidden="true">/</span>

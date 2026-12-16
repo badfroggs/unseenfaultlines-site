@@ -9,6 +9,7 @@
   const backButton = document.getElementById("backButton");
   const breadcrumbs = document.getElementById("breadcrumbs").querySelector("ol");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const epCode = num => "E" + String(num).padStart(4, "0");
   const episodes = [...DATA.episodes].sort((a, b) => a.num - b.num);
   const newestEpisodes = [...episodes].reverse();
   const groups = DATA.resourceGroups;
@@ -28,7 +29,7 @@
       first: rangeEpisodes[0].num,
       last: rangeEpisodes[rangeEpisodes.length - 1].num
     };
-    range.label = `E${range.first}–E${range.last}`;
+    range.label = epCode(range.first) + '–' + epCode(range.last);
     ranges.push(range);
     rangeById.set(range.id, range);
     rangeEpisodes.forEach(episode => rangeByEpisode.set(episode.slug, range));
@@ -380,9 +381,9 @@
       wrap.style.setProperty("--i", index + 1);
       const button = element("button", "map-node episode-pill");
       button.type = "button";
-      button.setAttribute("aria-label", `E${episode.num} ${decodeEntities(episode.title)}, ${episode.date}`);
+      button.setAttribute("aria-label", `${epCode(episode.num)} ${decodeEntities(episode.title)}, ${episode.date}`);
       const title = element("span", "pill-title");
-      title.append(element("span", "ep-num", `E${episode.num}`), document.createTextNode(` ${decodeEntities(episode.title)}`));
+      title.append(element("span", "ep-num", epCode(episode.num)), document.createTextNode(` ${decodeEntities(episode.title)}`));
       button.append(title);
       const meta = element("span", "pill-meta", episode.date);
       if (episode.duration) meta.append(element("span", "duration", episode.duration));
@@ -406,6 +407,10 @@
       const cy = compact ? 79 : h * .51;
       center.style.left = `${cx}px`;
       center.style.top = `${cy}px`;
+      const total = nodes.length;
+      const rx = Math.min(455, w * .375);
+      const ry = Math.min(205, h * .335);
+      const spread = total >= 6 && total <= 12 ? 8 : 0;
       nodes.forEach((node, index) => {
         let x;
         let y;
@@ -413,13 +418,18 @@
           x = cx;
           y = 190 + index * 92;
         } else {
-          const angle = (-90 + index * 360 / nodes.length) * Math.PI / 180;
-          x = cx + Math.cos(angle) * Math.min(455, w * .375);
-          y = cy + Math.sin(angle) * Math.min(205, h * .335);
+          // Push the two nodes beside the top node a little outward so long titles do not overlap it.
+          let deg = -90 + index * 360 / total;
+          if (spread && index === 1) deg += spread;
+          if (spread && index === total - 1) deg -= spread;
+          const angle = deg * Math.PI / 180;
+          x = cx + Math.cos(angle) * rx * (spread && (index === 1 || index === total - 1) ? 1.08 : 1);
+          y = cy + Math.sin(angle) * ry;
         }
         node.style.left = `${x}px`;
         node.style.top = `${y}px`;
       });
+      if (!compact) separatePills(nodes, center, canvas);
       drawCracks(level, svg, canvas, nodes.map(node => ({
         from: center._mapNode,
         to: node._mapNode,
@@ -429,8 +439,53 @@
     return level;
   }
 
+  // Nudge overlapping episode pills apart (long titles), keeping them inside the canvas and clear of the center circle.
+  function separatePills(nodes, center, canvas) {
+    const gap = 10;
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    const items = nodes.map(node => ({
+      node,
+      x: parseFloat(node.style.left),
+      y: parseFloat(node.style.top),
+      hw: node.offsetWidth / 2,
+      hh: node.offsetHeight / 2
+    }));
+    const c = { x: parseFloat(center.style.left), y: parseFloat(center.style.top), hw: center.offsetWidth / 2 + 14, hh: center.offsetHeight / 2 + 14 };
+    for (let iter = 0; iter < 80; iter++) {
+      let moved = false;
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const A = items[i], Bp = items[j];
+          const ox = A.hw + Bp.hw + gap - Math.abs(A.x - Bp.x);
+          const oy = A.hh + Bp.hh + gap - Math.abs(A.y - Bp.y);
+          if (ox <= 0 || oy <= 0) continue;
+          moved = true;
+          if (oy <= ox) {
+            const dir = A.y <= Bp.y ? -1 : 1;
+            A.y += dir * oy / 2; Bp.y -= dir * oy / 2;
+          } else {
+            const dir = A.x <= Bp.x ? -1 : 1;
+            A.x += dir * ox / 2; Bp.x -= dir * ox / 2;
+          }
+        }
+        const A = items[i];
+        const ox = A.hw + c.hw - Math.abs(A.x - c.x);
+        const oy = A.hh + c.hh - Math.abs(A.y - c.y);
+        if (ox > 0 && oy > 0) {
+          moved = true;
+          if (oy <= ox) A.y += (A.y <= c.y ? -1 : 1) * oy;
+          else A.x += (A.x <= c.x ? -1 : 1) * ox;
+        }
+        A.x = Math.min(Math.max(A.x, A.hw + 8), W - A.hw - 8);
+        A.y = Math.min(Math.max(A.y, A.hh + 8), H - A.hh - 8);
+      }
+      if (!moved) break;
+    }
+    items.forEach(A => { A.node.style.left = A.x + "px"; A.node.style.top = A.y + "px"; });
+  }
+
   function buildEpisode(episode) {
-    const level = createLevel("episode-level", `E${episode.num} ${episode.title}`);
+    const level = createLevel("episode-level", `${epCode(episode.num)} ${episode.title}`);
     const svg = svgElement("svg", { class: "connections", "aria-hidden": "true" });
     const layout = element("div", "episode-detail");
     level.append(svg, layout);
@@ -454,7 +509,7 @@
     level._nodeWraps.set(episode.slug, titleNode);
     const heading = element("h1");
     heading.append(
-      element("span", "ep-num", `E${episode.num}`),
+      element("span", "ep-num", epCode(episode.num)),
       document.createTextNode(" "),
       element("span", "episode-name", episode.title)
     );
@@ -471,7 +526,8 @@
       link.dataset.shortId = short.id;
       link.title = decodeEntities(short.title);
       link.setAttribute("aria-label", `Short: ${decodeEntities(short.title)} (opens in a new tab)`);
-      link.append(element("span", "short-label", "Short"), document.createTextNode(" "), element("span", "short-title", short.title));
+      link.append(element("span", "short-title", short.title), element("span", "short-label short-code", short.code || "Short"));
+      if (short.code) link.setAttribute("aria-label", `${short.code}: ${decodeEntities(short.title)} (opens in a new tab)`);
       return link;
     });
     let shortBranches = null;
@@ -635,7 +691,7 @@
       if (range) {
         items.push({ label: range.label, path: ["episodes", range.id] });
         const episode = episodeBySlug.get(path[2]);
-        if (episode) items.push({ label: `E${episode.num} ${episode.title}`, path: ["episodes", range.id, episode.slug] });
+        if (episode) items.push({ label: `${epCode(episode.num)} ${episode.title}`, path: ["episodes", range.id, episode.slug] });
       }
     } else if (path[0] === "resources") {
       items.push({ label: "Resources", path: ["resources"] });
@@ -868,7 +924,7 @@
       result.setAttribute("aria-selected", "false");
       const range = rangeByEpisode.get(episode.slug);
       result.append(
-        element("span", "ep-num search-result-num", `E${episode.num}`),
+        element("span", "ep-num search-result-num", epCode(episode.num)),
         document.createTextNode(" "),
         element("span", "search-result-title", episode.title),
         document.createTextNode(" "),
@@ -968,7 +1024,7 @@
       const row = element("button", "episode-list-row");
       row.type = "button";
       row.dataset.slug = episode.slug;
-      row.append(element("span", "ep-num", `E${episode.num}`), document.createTextNode(" "), element("span", "episode-list-title", episode.title));
+      row.append(element("span", "ep-num", epCode(episode.num)), document.createTextNode(" "), element("span", "episode-list-title", episode.title));
       row.addEventListener("mouseenter", () => highlightEpisode(episode));
       row.addEventListener("mouseleave", clearEpisodeHighlight);
       row.addEventListener("focus", () => highlightEpisode(episode));
@@ -1055,7 +1111,16 @@
       .episode-list-rows { min-height: 0; overflow-y: auto; padding: 5px; scrollbar-width: thin; scrollbar-color: rgba(232,155,45,.35) rgba(10,22,40,.3); }
       .episode-list-row { appearance: none; width: 100%; display: grid; grid-template-columns: 31px minmax(0,1fr); align-items: start; gap: 6px; border: 0; border-bottom: 1px solid rgba(143,163,191,.09); border-radius: 3px; background: transparent; color: var(--text); padding: 9px 7px; text-align: left; cursor: pointer; }
       .episode-list-row:hover, .episode-list-row:focus-visible, .episode-list-row.is-current { background: rgba(232,155,45,.08); }
-      .episode-list-row .ep-num { padding-top: 1px; font-size: 12px; }
+      .episode-list-row { grid-template-columns: 46px minmax(0,1fr); }
+      .episode-list-row .ep-num { padding-top: 1px; font-size: 12px; letter-spacing: .03em; }
+      .map-search-result { grid-template-columns: 56px minmax(0,1fr) auto; }
+      .search-result-num { letter-spacing: .03em; }
+      .short-chip { flex-basis: 124px; width: 124px; }
+      .short-chip .short-code { order: 2; margin-top: 2px; font-size: 10px; letter-spacing: .06em; }
+      .range-node .node-title { font-size: 17px; letter-spacing: 0; }
+      .range-canvas.is-dense .range-node .node-title { font-size: 11.5px; }
+      .parent-node .node-title { letter-spacing: 0; }
+      .episode-pill .pill-title .ep-num { letter-spacing: .03em; }
       .episode-list-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-family: var(--condensed); font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: .02em; }
       .episode-side-list.is-collapsed { bottom: auto; width: 39px; height: 39px; border-radius: 6px; }
       .episode-side-list.is-collapsed .episode-list-header { padding: 6px; border: 0; background: transparent; }

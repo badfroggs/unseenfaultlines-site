@@ -1,5 +1,6 @@
 ---
 import { formatDateShort, formatDuration } from '../utils';
+import { episodeLabel } from '../lib/episodes';
 
 interface Props {
   title: string;
@@ -24,7 +25,7 @@ const excerpt = summary[0] ?? '';
     <span class="duration-badge">{duration}</span>
   </a>
   <div class="card-body">
-    {(num || date) && <p class="card-date">{num && <span class="ep-num">E{num}</span>}{num && date && <span class="ep-num-sep" aria-hidden="true"> / </span>}{date}</p>}
+    {(num || date) && <p class="card-date">{num && <span class="ep-num">{episodeLabel(num)}</span>}{num && date && <span class="ep-num-sep" aria-hidden="true"> / </span>}{date}</p>}
     <h3 class="card-title"><a href={href}>{title}</a></h3>
     {excerpt && <p class="card-summary">{excerpt}</p>}
   </div>

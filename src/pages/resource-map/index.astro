@@ -39,7 +39,7 @@ const data = {
       .map((line) => parseSource(line))
       .filter((s) => s.url)
       .map((s) => ({ label: shortLabel(s.label, 160), url: s.url, host: s.host ?? '' })),
-    shorts: shortsFor(e.data.key).map((s) => ({ id: s.id, title: s.title, url: 'https://www.youtube.com/shorts/' + s.id })),
+    shorts: shortsFor(e.data.key).map((s, i) => ({ id: s.id, title: s.title, url: 'https://www.youtube.com/shorts/' + s.id, code: 'E' + String(e.num).padStart(4, '0') + '-S' + String(i + 1).padStart(2, '0') })),
   })),
   resourceGroups: groups.map((g) => ({
     id: g.id,
