@@ -1,5 +1,6 @@
-﻿---
+---
 import { formatDateShort, formatDuration } from '../utils';
+import { episodeLabel } from '../lib/episodes';
 
 interface Props {
   title: string;
@@ -8,9 +9,10 @@ interface Props {
   publishedAt: string | null | undefined;
   durationSec: number;
   summary: string[];
+  num?: number;
 }
 
-const { title, slug, videoId, publishedAt, durationSec, summary } = Astro.props;
+const { title, slug, videoId, publishedAt, durationSec, summary, num } = Astro.props;
 const href = `/episodes/${slug}/`;
 const thumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 const date = formatDateShort(publishedAt);
@@ -23,7 +25,7 @@ const excerpt = summary[0] ?? '';
     <span class="duration-badge">{duration}</span>
   </a>
   <div class="card-body">
-    {date && <p class="card-date">{date}</p>}
+    {(num || date) && <p class="card-date">{num && <span class="ep-num">{episodeLabel(num)}</span>}{num && date && <span class="ep-num-sep" aria-hidden="true"> / </span>}{date}</p>}
     <h3 class="card-title"><a href={href}>{title}</a></h3>
     {excerpt && <p class="card-summary">{excerpt}</p>}
   </div>

@@ -1,0 +1,119 @@
+---
+// Resource Map: an interactive map of every public episode and every source the episodes cite.
+// Built from the real content collection at build time, so new episodes appear automatically.
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '../../styles/resource-map.css';
+import { getPublicEpisodes, shortsFor } from '../../lib/episodes';
+import { buildResourceGroups } from '../../lib/resources';
+import { formatDateShort, normalizeSources, parseSource, shortLabel } from '../../utils';
+
+const episodes = await getPublicEpisodes();
+const { all, groups } = buildResourceGroups(episodes);
+
+function compactDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return (h ? h + 'h' : '') + (h || m ? m + 'm' : '') + String(r).padStart(h || m ? 2 : 1, '0') + 's';
+}
+
+const data = {
+  site: 'unseenfaultlines.com',
+  resourcesUrl: '/resources/',
+  resourcesCount: all.length + ' sources across ' + episodes.length + ' episodes \u00b7 ' + groups.length + ' kinds of record',
+  rangeSize: 10,
+  episodes: episodes.map((e) => ({
+    num: e.num,
+    slug: e.data.slug,
+    title: e.data.title,
+    date: formatDateShort(e.data.published_at),
+    duration: compactDuration(e.data.duration_sec),
+    summary: e.data.summary[0] ?? '',
+    url: '/episodes/' + e.data.slug + '/',
+    chapters: e.data.chapters.map((c) => ({ label: c.label, title: c.title })),
+    sources: normalizeSources(e.data.sources)
+      .map((line) => parseSource(line))
+      .filter((s) => s.url)
+      .map((s) => ({ label: shortLabel(s.label, 160), url: s.url, host: s.host ?? '' })),
+    shorts: shortsFor(e.data.key).map((s, i) => ({ id: s.id, title: s.title, url: 'https://www.youtube.com/shorts/' + s.id, code: 'E' + String(e.num).padStart(4, '0') + '-S' + String(i + 1).padStart(2, '0') })),
+  })),
+  resourceGroups: groups.map((g) => ({
+    id: g.id,
+    title: g.title,
+    blurb: g.blurb,
+    items: g.items.map((i) => ({
+      name: i.name,
+      url: 'https://' + i.host + '/',
+      host: i.host,
+      about: i.about,
+      docs: i.docs,
+      eps: [...i.episodes.keys()],
+    })),
+  })),
+};
+const dataScript = 'window.UF_DATA = ' + JSON.stringify(data).replace(/</g, '\\u003c') + ';';
+const isDev = import.meta.env.PUBLIC_DEV_SITE === '1';
+const title = 'Resource Map | Unseen Faultlines';
+const description = 'An interactive map of every Unseen Faultlines episode and the public records behind it. Search by episode number, title, place or topic.';
+const canonical = new URL('/resource-map/', Astro.site ?? 'https://unseenfaultlines.com').toString();
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  {isDev && <meta name="robots" content="noindex, nofollow" />}
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta property="og:site_name" content="Unseen Faultlines" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={new URL('/brand/emblem-v3.png', Astro.site ?? 'https://unseenfaultlines.com').toString()} />
+</head>
+<body class="resource-map-page">
+  <div class="app" id="app">
+    <header class="site-header">
+      <a class="brand-lockup" href="/" aria-label="Unseen Faultlines home">
+        <img class="brand-logo" src="/brand/logo-corner-v3.png" alt="" />
+        <div class="wordmark"><span>UNSEEN</span><span class="fault">FAULTLINES</span></div>
+      </a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a class="nav-item" href="/episodes/">Episodes</a>
+        <a class="nav-item current" href="/resource-map/" aria-current="page">Resource Map</a>
+        <a class="nav-item watch" href="https://www.youtube.com/@UnseenFaultLines" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+        <a class="nav-item nav-login" href="https://admin.unseenfaultlines.com">Login</a>
+      </nav>
+    </header>
+
+    <div class="subheader">
+      <nav class="breadcrumbs" id="breadcrumbs" aria-label="Breadcrumb"><ol></ol></nav>
+      <button class="back-button" id="backButton" type="button" disabled><span class="back-arrow" aria-hidden="true">&larr;</span> Back</button>
+    </div>
+
+    <main class="map-stage" id="mapStage" aria-label="Interactive resource map">
+      <div class="level-host" id="levelHost"></div>
+      <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+    </main>
+
+    <footer class="app-footer">
+      <a class="resources-link" id="resourcesLink" href="/resources/">Open the full Resources page</a>
+      <span class="footer-mark">Interactive Resource Map</span>
+    </footer>
+  </div>
+  <noscript><p class="noscript">The Resource Map needs JavaScript. See the <a href="/episodes/">episode list</a> and the <a href="/resources/">Resources page</a>.</p></noscript>
+  <script is:inline set:html={dataScript}></script>
+  <script is:inline src="/resource-map/map-app.js"></script>
+  {!isDev && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "c0368e7235fd428d80fc32b2d00c2c28"}'></script>}
+</body>
+</html>

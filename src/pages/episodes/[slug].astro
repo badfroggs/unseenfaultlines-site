@@ -1,16 +1,10 @@
 ---
-import { getCollection, type CollectionEntry } from 'astro:content';
+import { getPublicEpisodes, shortsFor, episodeLabel, shortCode, type Episode } from '../../lib/episodes';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { formatDate, formatDuration, normalizeSources, parseSource, shortLabel, youtubeEmbedUrl, youtubeWatchUrl } from '../../utils';
 
 export async function getStaticPaths() {
-  const episodes = (await getCollection('episodes'))
-    .filter((e) => e.data.privacy === 'public')
-    .sort((a, b) => {
-      const da = a.data.published_at ? new Date(a.data.published_at).getTime() : 0;
-      const db = b.data.published_at ? new Date(b.data.published_at).getTime() : 0;
-      return db - da;
-    });
+  const episodes = await getPublicEpisodes();
 
   return episodes.map((entry, index) => ({
     params: { slug: entry.data.slug },
@@ -23,13 +17,15 @@ export async function getStaticPaths() {
 }
 
 interface Props {
-  entry: CollectionEntry<'episodes'>;
-  prev: CollectionEntry<'episodes'> | null;
-  next: CollectionEntry<'episodes'> | null;
+  entry: Episode & { num: number };
+  prev: (Episode & { num: number }) | null;
+  next: (Episode & { num: number }) | null;
 }
 
 const { entry, prev, next } = Astro.props;
 const ep = entry.data;
+const num = entry.num;
+const shorts = shortsFor(ep.key);
 const site = Astro.site?.toString() ?? 'https://unseenfaultlines.com';
 const pageUrl = new URL(`/episodes/${ep.slug}/`, site).toString();
 const embedUrl = youtubeEmbedUrl(ep.video_id);
@@ -81,6 +77,7 @@ const jsonLd = {
           <span>{formatDuration(ep.duration_sec)}</span>
         </div>
         <h1>{ep.title}</h1>
+        <p class="episode-code ep-num">{episodeLabel(num)}</p>
         <p class="lead">{ep.summary[0]}</p>
         <div class="hero-actions-row">
           <a class="btn" href={watchUrl} target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
@@ -104,6 +101,24 @@ const jsonLd = {
             ></iframe>
           </div>
         </div>
+
+        {shorts.length > 0 && (
+          <section class="content-block episode-shorts" aria-labelledby="shorts-heading">
+            <p class="eyebrow">Short clips</p>
+            <h2 id="shorts-heading">Shorts from this episode</h2>
+            <ul class="shorts-row">
+              {shorts.map((sh, i) => (
+                <li>
+                  <a class="short-card" href={`https://www.youtube.com/shorts/${sh.id}`} target="_blank" rel="noopener noreferrer">
+                    <span class="short-thumb"><img src={`https://i.ytimg.com/vi/${sh.id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" width="120" height="90" /><span class="short-badge">Short</span></span>
+                    <span class="short-title">{sh.title}</span>
+                    <span class="short-code ep-num">{shortCode(num, i)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section class="content-block prose" aria-labelledby="summary-heading">
           <p class="eyebrow">Overview</p>
@@ -177,7 +192,7 @@ const jsonLd = {
               {prev && (
                 <a class="episode-nav-link prev" href={`/episodes/${prev.data.slug}/`}>
                   <span class="episode-nav-label">&larr; Previous</span>
-                  <span class="episode-nav-title">{prev.data.title}</span>
+                  <span class="episode-nav-title"><span class="ep-num">{episodeLabel(prev.num)}</span> {prev.data.title}</span>
                 </a>
               )}
             </div>
@@ -185,7 +200,7 @@ const jsonLd = {
               {next && (
                 <a class="episode-nav-link next" href={`/episodes/${next.data.slug}/`}>
                   <span class="episode-nav-label">Next &rarr;</span>
-                  <span class="episode-nav-title">{next.data.title}</span>
+                  <span class="episode-nav-title"><span class="ep-num">{episodeLabel(next.num)}</span> {next.data.title}</span>
                 </a>
               )}
             </div>

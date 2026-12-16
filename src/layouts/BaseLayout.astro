@@ -1,4 +1,4 @@
-﻿---
+---
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
@@ -36,6 +36,7 @@ const orgJsonLd = {
   sameAs: socialLinks.map((s) => s.href),
 };
 const imageUrl = image.startsWith('http') ? image : new URL(image, site).toString();
+const isDev = import.meta.env.PUBLIC_DEV_SITE === '1';
 const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Faultlines`;
 ---
 <!doctype html>
@@ -46,6 +47,7 @@ const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Fau
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {isDev && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -112,7 +114,7 @@ const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Fau
       })();
     </script>
     <!-- Cloudflare Web Analytics (free, cookie-free; added Dec 15, 2026) -->
-    <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "c0368e7235fd428d80fc32b2d00c2c28"}'></script>
+    {!isDev && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "c0368e7235fd428d80fc32b2d00c2c28"}'></script>}
     <!-- End Cloudflare Web Analytics -->
   </body>
 </html>

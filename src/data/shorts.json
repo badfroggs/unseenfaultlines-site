@@ -1,0 +1,128 @@
+{
+  "ep01-main": [
+    {
+      "id": "TqTmiMAMcPc",
+      "title": "Texas Was 4 Minutes 37 Seconds From a Total Blackout",
+      "published_at": "2026-11-20T18:00:10+00:00"
+    },
+    {
+      "id": "j0WHWZCxxSo",
+      "title": "America Doesn't Have One Power Grid. It Has Three.",
+      "published_at": "2026-11-21T17:00:12+00:00"
+    },
+    {
+      "id": "gVKTNxxUYhk",
+      "title": "How Do You Restart a Dead Power Grid?",
+      "published_at": "2026-11-22T17:00:06+00:00"
+    },
+    {
+      "id": "cUukRrkTmJg",
+      "title": "The 400-Ton Part the Grid Waits Years For",
+      "published_at": "2026-11-23T17:00:02+00:00"
+    },
+    {
+      "id": "DTYBUoHOWdA",
+      "title": "When Power Cuts Shut Off the Fuel",
+      "published_at": "2026-11-24T17:00:22+00:00"
+    }
+  ],
+  "ep02-main": [
+    {
+      "id": "81Hbku5iYUY",
+      "title": "You Don't Have to Live Near a Fire to Pay for This",
+      "published_at": "2026-11-25T17:00:16+00:00"
+    },
+    {
+      "id": "P_nXYfm5R4E",
+      "title": "California's Insurer of Last Resort Is Not a State Agency",
+      "published_at": "2026-11-26T17:00:27+00:00"
+    },
+    {
+      "id": "xh4gjjT8N08",
+      "title": "The FAIR Plan Faced a Substantial Threat of Insolvency",
+      "published_at": "2026-11-27T17:00:15+00:00"
+    },
+    {
+      "id": "Nw8yz_YH2nM",
+      "title": "How a $1 Billion Assessment Becomes a Fee on Your Bill",
+      "published_at": "2026-11-28T17:00:36+00:00"
+    },
+    {
+      "id": "EXgQdvGHv8A",
+      "title": "A Los Angeles Judge Upheld the Wildfire Surcharges",
+      "published_at": "2026-11-29T17:00:30+00:00"
+    }
+  ],
+  "ep03-main": [
+    {
+      "id": "pCCMlplijS8",
+      "title": "Some California Farmland Sits 25 Feet Below the Water",
+      "published_at": "2026-11-27T16:00:36+00:00"
+    },
+    {
+      "id": "XJ7IHKUIuU0",
+      "title": "Nearly One-Third of These Levee Agencies Failed Maintenance",
+      "published_at": "2026-11-28T16:00:38+00:00"
+    }
+  ],
+  "jones-tract-main": [
+    {
+      "id": "TaHyaL5pDf8",
+      "title": "The Levee Broke on a Sunny Day",
+      "published_at": "2026-12-13T16:00:28+00:00"
+    },
+    {
+      "id": "BAmpf-2oA2w",
+      "title": "The Engineer Drove It the Day Before",
+      "published_at": "2026-12-13T23:00:06+00:00"
+    }
+  ],
+  "maria-blackout-main": [
+    {
+      "id": "inUEDUXlRJg",
+      "title": "The Night Puerto Rico Went Dark",
+      "published_at": "2026-12-12T16:00:06+00:00"
+    },
+    {
+      "id": "z2MUGQCYphw",
+      "title": "A Grid 9 Billion in Debt",
+      "published_at": "2026-12-12T23:00:22+00:00"
+    }
+  ],
+  "oroville-main": [
+    {
+      "id": "lS3DvYPy4EY",
+      "title": "Only 3 Percent, and the Hillside Gave Way",
+      "published_at": "2026-12-15T16:00:34+00:00"
+    },
+    {
+      "id": "DWePWVYEvSc",
+      "title": "Nine Minutes Before 188,000 Were Told to Leave",
+      "published_at": "2026-12-15T23:00:19+00:00"
+    }
+  ],
+  "ss-audit-main": [
+    {
+      "id": "GDRs8Guo25w",
+      "title": "78 Percent",
+      "published_at": "2026-12-03T16:00:13+00:00"
+    },
+    {
+      "id": "xqIzboXMax4",
+      "title": "A Clean Opinion — and $16 Billion",
+      "published_at": "2026-12-03T23:00:09+00:00"
+    }
+  ],
+  "usaid-files-main": [
+    {
+      "id": "93PCMjDSLxs",
+      "title": "Who decided what you were allowed to see?",
+      "published_at": "2026-12-01T16:00:39+00:00"
+    },
+    {
+      "id": "rvP0pgjcSoI",
+      "title": "If the auditors can't follow the money, who can?",
+      "published_at": "2026-12-01T23:00:24+00:00"
+    }
+  ]
+}

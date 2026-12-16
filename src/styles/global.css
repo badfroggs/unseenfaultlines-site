@@ -937,3 +937,22 @@ details.transcript summary:hover { color: var(--amber); }
   position: relative;
   z-index: 1;
 }
+
+/* Episode numbers (E1 = first public release) */
+.ep-num { color: var(--amber, #E89B2D); font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; letter-spacing: .06em; }
+.card-date .ep-num-sep { color: rgba(143,163,191,.5); }
+
+/* Shorts under an episode: small, not a big section */
+.episode-shorts h2 { font-size: 1.15rem; }
+.shorts-row { list-style: none; margin: .75rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.shorts-row li { width: 150px; }
+.short-card { display: block; text-decoration: none; color: inherit; }
+.short-thumb { position: relative; display: block; width: 150px; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px; border: 1px solid rgba(143,163,191,.18); background: #0E1D35; }
+.short-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.short-badge { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 3px; background: rgba(10,22,40,.85); color: #E89B2D; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.short-title { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.35; color: #DCE3EC; }
+.short-card:hover .short-title { color: #F5A623; }
+.short-card:hover .short-thumb { border-color: rgba(232,155,45,.6); }
+
+.episode-code { margin: -.35rem 0 1rem; font-size: 1.05rem; letter-spacing: .12em; }
+.short-code { display: block; margin-top: 3px; font-size: 11px; letter-spacing: .08em; }
