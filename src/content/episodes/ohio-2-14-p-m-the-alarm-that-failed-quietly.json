@@ -1,0 +1,88 @@
+{
+ "key": "ne-blackout-main",
+ "video_id": "deOpwQMjZT8",
+ "title": "2003 Northeast Blackout: 50 Million Without Power, Alarms Down at 2:14",
+ "slug": "ohio-2-14-p-m-the-alarm-that-failed-quietly",
+ "privacy": "public",
+ "publish_at": null,
+ "published_at": "2026-12-18T16:00:31Z",
+ "duration_sec": 449,
+ "duration_iso": "PT7M29S",
+ "summary": [
+  "On August 14, 2003, at 2:14 in the afternoon, the alarm software in FirstEnergy's control room in Ohio stopped working, and nobody there knew. Less than two hours later, an estimated 50 million people in eight states and one Canadian province were without power.",
+  "This episode goes to the public record: the U.S.-Canada Task Force's final report on the blackout, the Energy Policy Act of 2005, FERC's orders that followed, and NERC's budget today. Every source is linked below."
+ ],
+ "chapters": [
+  {
+   "t": 0,
+   "label": "0:00",
+   "title": "An August afternoon in Akron"
+  },
+  {
+   "t": 35,
+   "label": "0:35",
+   "title": "August 14, 2003"
+  },
+  {
+   "t": 68,
+   "label": "1:08",
+   "title": "2:14 p.m.: the alarms stop"
+  },
+  {
+   "t": 105,
+   "label": "1:45",
+   "title": "Still air, sagging lines"
+  },
+  {
+   "t": 158,
+   "label": "2:38",
+   "title": "3:46 p.m."
+  },
+  {
+   "t": 215,
+   "label": "3:35",
+   "title": "The blackout begins"
+  },
+  {
+   "t": 251,
+   "label": "4:11",
+   "title": "What the records show"
+  },
+  {
+   "t": 318,
+   "label": "5:18",
+   "title": "The Energy Policy Act of 2005"
+  },
+  {
+   "t": 366,
+   "label": "6:06",
+   "title": "Mandatory standards"
+  },
+  {
+   "t": 410,
+   "label": "6:50",
+   "title": "Who pays now"
+  }
+ ],
+ "sources": [
+  "- U.S.-Canada Power System Outage Task Force, Final Report on the August 14, 2003 Blackout in the United States and Canada (April 2004): https://www.energy.gov/sites/default/files/oeprod/DocumentsandMedia/BlackoutFinal-Web.pdf",
+  "- Public Law 109-58, Energy Policy Act of 2005 (Aug 8, 2005), incl. section 316A penalty change on p.388: https://www.govinfo.gov/content/pkg/PLAW-109publ58/pdf/PLAW-109publ58.pdf",
+  "- Energy Policy Act of 2005, Section 1211, Electric Reliability Standards (new Federal Power Act section 215), FERC copy: https://www.ferc.gov/sites/default/files/2020-05/section-1211.pdf",
+  "- FERC, Order Certifying North American Electric Reliability Corporation as the Electric Reliability Organization (July 20, 2006): https://www.ferc.gov/sites/default/files/2020-05/E-5_51.pdf",
+  "- FERC Order No. 693, Mandatory Reliability Standards for the Bulk-Power System (March 16, 2007): https://www.ferc.gov/sites/default/files/2020-04/E-13.pdf",
+  "- NERC, 2024 Business Plan and Budget: https://www.nerc.com/globalassets/who-we-are/business-plan--budget/nerc-final-2024-business-plan-and-budget.pdf"
+ ],
+ "transcript": [
+  "On a hot August afternoon in Akron, you flip a light switch, open the fridge, the AC is running, and a ball game plays in the background. You never think about what keeps it all on. 1:31 in the afternoon. At a FirstEnergy power plant, a generator called Eastlake 5 shuts itself down. Before the day is over, an estimated 50 million people, across eight states and one Canadian province, will be without power. August 14, 2003. It's 87 degrees, and power demand is climbing.",
+  "Across FirstEnergy's grid, peak usage has jumped 20 percent since August 11, from 10,095 megawatts to 12,165 megawatts. 12:15. You're watching your favorite team on TV. At the Midwest Independent System Operator, the group that watches over the regional grid, bad data keeps a key monitoring tool from working right. It stays that way until 4:04. 2:14. Ice drops into the freezer tray. In FirstEnergy's control room, the alarm software quietly stops working.",
+  "Neither the operators nor the tech support staff know it. Operators count on those alarms. The report says nothing in FirstEnergy's system could tell them the alarms themselves were down. 2:32. A neighboring utility, American Electric Power, calls the control room about a line that has shut off. FirstEnergy has no alarm and no record of it. The main computer server goes down at 2:41, and then the backup at 2:54. After three o'clock, nothing seems out of the ordinary.",
+  "Outside Akron, the air is almost dead still. The Task Force puts the wind between zero and two feet per second. At 3:05, a major power line outside Akron, called Harding-Chamberlin, sags into a tree and goes dead, even though it's carrying only 44 percent of its rated load. Investigators later find what's left of trees and brush under the line, and burn marks 35 feet up the tree. Without a breeze to cool the wires, the metal heats up and stretches.",
+  "At 3:32, the heat makes a second power line sag into a tree, and it goes dead. With its alarms down, FirstEnergy doesn't know either line is gone. The report counts 36 minutes, from 3:05 to 3:41, when FirstEnergy's operators didn't know the line was gone, or what losing it would mean. By about 3:46, FirstEnergy, the Midwest grid operator, and neighboring utilities are finally realizing the system is in trouble. The report says the only way left to stop the blackout is to cut at least 1,500 megawatts of power around Cleveland and Akron, intentionally shutting off neighborhoods to save the rest of the grid.",
+  "Nobody makes the call. Meanwhile, your afternoon goes on. It's the last ordinary stretch of it. After 3:46, with the big lines gone, the smaller lines across northern Ohio start going down one after another. At 4:04, the Midwest grid operator's tools are fully working again, about two minutes before the collapse begins. At 4:05, one more big line, called Sammis-Star, goes dead. The report calls it the event that sets off the chain reaction. A few minutes after four, the blackout begins.",
+  "Within seven minutes, it spreads from Cleveland and Akron across much of the northeast United States and Canada. By 4:13, more than 508 generating units at 265 power plants have gone offline. In all, an estimated 61,800 megawatts of electricity use is affected. In some places in the United States, the power stays off for 4 days. Parts of Ontario have rolling blackouts for more than a week. What the records show. The Task Force estimates the blackout's cost in the United States at between 4 billion and 10 billion dollars.",
+  "In April 2004, its final report lists 46 recommendations. The single most important, it says, is that Congress make compliance with reliability standards mandatory and enforceable. Back then, the standards were not mandatory. The report says the North American Electric Reliability Council \"has operated as a voluntary organization, relying on reciprocity, peer pressure and the mutual self-interest of all those involved to ensure compliance with reliability requirements.\" Among its findings, the report says FirstEnergy \"failed to manage adequately tree growth in its transmission rights-of-way,\" which it calls the common cause of the outage of three 345,000-volt lines and one 138,000-volt line.",
+  "It also says FirstEnergy had no back-up monitoring tools to understand its system after its primary monitoring and alarm systems failed. August 8, 2005. The Energy Policy Act of 2005 becomes law. Section 1211 of that law adds section 215 to the Federal Power Act, titled Electric Reliability. It defines the Electric Reliability Organization as the organization \"the purpose of which is to establish and enforce reliability standards for the bulk-power system, subject to Commission review.\" To be certified, the organization must have rules that provide fair and impartial procedures for enforcement of reliability standards \"through the imposition of penalties.\" The same law raises a civil-penalty figure in section 316A of the Federal Power Act from 10,000 dollars to 1 million dollars.",
+  "On July 20, 2006, the Federal Energy Regulatory Commission certifies the North American Electric Reliability Corporation as the Electric Reliability Organization. On March 16, 2007, the Federal Energy Regulatory Commission's Order No. 693, titled \"Mandatory Reliability Standards for the Bulk-Power System,\" approves 83 of 107 proposed reliability standards. The law says the Electric Reliability Organization must allocate its dues, fees and other charges \"among end users.\" The commission's 2006 order repeats it: section 215 requires ultimate funding to be allocated among end users.",
+  "For 2024, the North American Electric Reliability Corporation's total budget is 110.1 million dollars, with 97.2 million dollars collected by assessment. Under the law, the cost of overseeing the grid is allocated among the people who use the electricity. Tonight, you flip a light switch, or hear the AC click on. For a moment, before it fades back into the noise of the house, you actually notice it. Every source is linked in the description."
+ ]
+}
