@@ -1,0 +1,73 @@
+# Ready-to-paste copy of the YouTube episode title sync workflow.
+# One-time setup by Butch: create .github/workflows/sync-youtube-titles.yml in
+# GitHub with this exact content, and add a read-only YouTube Data API v3 key as
+# the repository secret YOUTUBE_API_KEY (Settings > Secrets and variables > Actions).
+#
+# YouTube is the single source of truth for episode titles. The script only
+# updates the "title" of video IDs already published in src/content/episodes/
+# and only when YouTube reports them public. It commits only when a title changed.
+name: Sync YouTube episode titles
+
+on:
+  schedule:
+    - cron: "0 14 * * *" # 7:00 AM Arizona time (UTC-7), daily
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit and push changed episode titles
+  actions: write # start the Pages deploy workflow after a push
+
+concurrency:
+  group: sync-youtube-titles
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sync episode titles from YouTube
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/sync-youtube-titles.py
+
+      - name: Commit and push only when a title changed
+        id: commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- src/content/episodes)" ]; then
+            echo "No title changes; nothing to commit."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Safety: refuse to commit anything outside the episode files.
+          if [ -n "$(git status --porcelain -- . ':!src/content/episodes')" ]; then
+            echo "Unexpected changes outside src/content/episodes; aborting."
+            git status --porcelain
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- src/content/episodes
+          git commit -m "Sync episode titles from YouTube"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # A push made with GITHUB_TOKEN does not start other on: push workflows,
+      # so start the Pages deploy (deploy.yml supports workflow_dispatch) directly.
+      - name: Deploy to GitHub Pages
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
