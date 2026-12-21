@@ -1,0 +1,66 @@
+{
+ "key": "power-grid-main",
+ "video_id": "NezNH_OJJl0",
+ "title": "The Federal Study on 9 Substations That Could Darken America",
+ "slug": "the-federal-study-on-9-substations-that-could-darken-america",
+ "privacy": "public",
+ "publish_at": null,
+ "published_at": "2026-12-21T16:00:06Z",
+ "duration_sec": 2411,
+ "duration_iso": "PT40M11S",
+ "summary": [
+  "In 2013, a Federal Energy Regulatory Commission power flow analysis identified 30 critical high-voltage transformer substations, and found that disabling as few as nine of them could cause a coast-to-coast blackout. This episode follows that finding through the public record: the Metcalf substation attack, the 2003 Northeast blackout, Texas in 2021, and the years-long wait for replacement transformers.",
+  "Every finding is attributed to the federal or regulatory record that made it, and every source is linked below."
+ ],
+ "chapters": [
+  {
+   "t": 0,
+   "label": "0:00",
+   "title": "The nine nodes"
+  },
+  {
+   "t": 532,
+   "label": "8:52",
+   "title": "Seven minutes to dark"
+  },
+  {
+   "t": 817,
+   "label": "13:37",
+   "title": "Four minutes and thirty-seven seconds"
+  },
+  {
+   "t": 1130,
+   "label": "18:50",
+   "title": "A century-old hook and an eleven-month rebuild"
+  },
+  {
+   "t": 1497,
+   "label": "24:57",
+   "title": "Engineered scarcity"
+  },
+  {
+   "t": 1849,
+   "label": "30:49",
+   "title": "The billing chokepoint and the five-year bottleneck"
+  }
+ ],
+ "sources": [
+  "- Congressional Research Service, Physical Security of the U.S. Power Grid: High-Voltage Transformer Substations, R43604 (June 17, 2014): https://www.everycrsreport.com/files/20140617_R43604_c59de7e8e76e32c9896509efeacac8eaa67095b5.html",
+  "- Senate Energy and Natural Resources Committee, hearing on physical security of the bulk-power system (2014), CHRG-113shrg87851: https://www.govinfo.gov/content/pkg/CHRG-113shrg87851/pdf/CHRG-113shrg87851.pdf#page=6",
+  "- House hearing, Moore County substation attack (2023), CHRG-118hhrg57185: https://www.govinfo.gov/content/pkg/CHRG-118hhrg57185/pdf/CHRG-118hhrg57185.pdf#page=8",
+  "- FERC, Order No. 802, Reliability Standard for Physical Security Measures (Nov 20, 2014): https://www.ferc.gov/sites/default/files/2020-05/E-4_43.pdf",
+  "- FERC, Order approving Reliability Standard CIP-014-4, RD26-9-000 (Sept 2026): https://www.ferc.gov/sites/default/files/2026-09/RD26-9-000.pdf",
+  "- U.S.-Canada Power System Outage Task Force, Final Report on the August 14, 2003 Blackout: https://www.energy.gov/sites/default/files/oeprod/DocumentsandMedia/BlackoutFinal-Web.pdf",
+  "- Public Law 109-58, Energy Policy Act of 2005: https://www.govinfo.gov/content/pkg/PLAW-109publ58/pdf/PLAW-109publ58.pdf",
+  "- FERC-NERC, February 2021 Cold Weather Grid Operations report: https://www.ferc.gov/sites/default/files/2021-12/Cold%20Weather%20Report_%202021_120821.pdf",
+  "- FERC, Final Report on Price Manipulation in Western Markets (March 2003), summary of findings: https://www.ferc.gov/sites/default/files/2020-05/summary-findings_2.pdf",
+  "- House Homeland Security Committee, hearing on the Colonial Pipeline ransomware attack (2021), CHRG-117hhrg45085: https://www.govinfo.gov/content/pkg/CHRG-117hhrg45085/pdf/CHRG-117hhrg45085.pdf#page=16",
+  "- Senate Homeland Security Committee, hearing on the Colonial Pipeline attack (2021), CHRG-117shrg46569: https://www.govinfo.gov/content/pkg/CHRG-117shrg46569/pdf/CHRG-117shrg46569.pdf#page=8",
+  "- DOE, Large Power Transformer Study (June 2012): https://www.energy.gov/sites/default/files/Large%20Power%20Transformer%20Study%20-%20June%202012_0.pdf#page=6",
+  "- DOE, Large Power Transformer Resilience Report to Congress (July 2024): https://www.energy.gov/sites/default/files/2024-10/EXEC-2022-001242%20-%20Large%20Power%20Transformer%20Resilience%20Report%207-10-24.pdf#page=8",
+  "- NIAC, Addressing the Critical Shortage of Power Transformers (June 2024): https://www.cisa.gov/sites/default/files/2024-09/NIAC_Addressing%20the%20Critical%20Shortage%20of%20Power%20Transformers%20to%20Ensure%20Reliability%20of%20the%20U.S.%20Grid_Report_06112024_508c_pdf_0.pdf#page=3",
+  "- FERC-NERC, Report on the FERC-NERC-Regional Entity Joint Review of Restoration and Recovery Plans (blackstart), May 2018: https://www.ferc.gov/sites/default/files/2020-05/bsr-report.pdf#page=7",
+  "- DOE, Congressional Report on Preventing Outages and Enhancing the Resilience of the Electric Grid (2024): https://www.energy.gov/sites/default/files/2024-08/EXEC-2023-003585%20-%20Congressional%20Report%20on%20Preventing%20Outages%20and%20Enhancing%20the%20Resilience%20of%20the%20Electric%20Grid_sb-S1_7.1.pdf#page=4"
+ ],
+ "transcript": []
+}
