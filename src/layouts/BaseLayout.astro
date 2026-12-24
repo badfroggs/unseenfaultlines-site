@@ -27,13 +27,39 @@ const {
 const site = Astro.site?.toString() ?? 'https://unseenfaultlines.com';
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, site).toString();
 // Site-wide Organization data so search engines and AI answer engines link the profiles to the brand.
+const orgId = new URL('/#organization', site).toString();
 const orgJsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'Organization',
-  name: 'Unseen Faultlines',
-  url: new URL('/', site).toString(),
-  logo: new URL('/brand/emblem-v3.png', site).toString(),
-  sameAs: socialLinks.map((s) => s.href),
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': orgId,
+      name: 'Unseen Faultlines',
+      url: new URL('/', site).toString(),
+      logo: new URL('/brand/emblem-v3.png', site).toString(),
+      description:
+        'A faceless documentary YouTube channel reading the public record on the systems Americans depend on. Every claim sourced. Every source linked.',
+      sameAs: socialLinks.map((s) => s.href),
+    },
+    {
+      '@type': 'WebSite',
+      '@id': new URL('/#website', site).toString(),
+      url: new URL('/', site).toString(),
+      name: 'Unseen Faultlines',
+      description:
+        'Home of the Unseen Faultlines documentary channel: every public episode with its summary, chapters and linked primary sources.',
+      inLanguage: 'en',
+      publisher: { '@id': orgId },
+      isAccessibleForFree: true,
+      // Every episode is free to watch (stated on the homepage and in the footer).
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+        description: 'Every episode is free to watch.',
+      },
+    },
+  ],
 };
 const imageUrl = image.startsWith('http') ? image : new URL(image, site).toString();
 const isDev = import.meta.env.PUBLIC_DEV_SITE === '1';
@@ -47,6 +73,7 @@ const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Fau
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
     {isDev && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />

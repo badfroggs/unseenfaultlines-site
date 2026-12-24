@@ -21,7 +21,7 @@ const excerpt = summary[0] ?? '';
 ---
 <article class="card">
   <a class="card-thumb" href={href} tabindex="-1" aria-hidden="true">
-    <img src={thumb} alt="" loading="lazy" decoding="async" width="480" height="360" />
+    <img src={thumb} alt={`Thumbnail for ${title}`} loading="lazy" decoding="async" width="480" height="360" />
     <span class="duration-badge">{duration}</span>
   </a>
   <div class="card-body">

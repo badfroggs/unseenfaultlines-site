@@ -10,7 +10,7 @@ export async function GET(context: { site: URL | undefined }) {
       return db - da;
     });
 
-  const staticPages = ['/', '/episodes/', '/resources/'];
+  const staticPages = ['/', '/episodes/', '/resources/', '/resource-map/'];
   const urls = [
     ...staticPages.map((p) => `  <url>\n    <loc>${site}${p}</loc>\n  </url>`),
     ...episodes.map((ep) => {
