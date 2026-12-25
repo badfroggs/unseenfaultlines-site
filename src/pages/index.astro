@@ -2,17 +2,22 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import EpisodeCard from '../components/EpisodeCard.astro';
 import { getPublicEpisodes, episodeLabel } from '../lib/episodes';
+import FaqSection from '../components/FaqSection.astro';
+import { siteFaqs, faqPageJsonLd } from '../data/faqs';
 import { formatDate, formatDuration, youtubeEmbedUrl } from '../utils';
 
 const all = await getPublicEpisodes();
 
 const [featured, ...rest] = all;
 const latest = rest.slice(0, 6);
+const faqJsonLd = faqPageJsonLd(siteFaqs, 'https://unseenfaultlines.com/');
 ---
 <BaseLayout
   title="Unseen Faultlines"
-  description="A faceless documentary channel reading the public record on the systems Americans depend on. Every claim sourced. Every source linked."
+  documentTitle="Unseen Faultlines Documentary | Public-Record Investigations"
+  description="The Unseen Faultlines documentary reads the public record on the systems Americans depend on. Every claim sourced. Every source linked."
   canonicalPath="/"
+  jsonLd={faqJsonLd}
 >
   {featured && (
     <section class="hero" aria-label="Featured episode">
@@ -83,10 +88,16 @@ const latest = rest.slice(0, 6);
         <h2 id="about-heading">The record, in plain sight</h2>
       </div>
       <div>
-        <p><strong>Unseen Faultlines</strong> reads the public record on the systems we all depend on&mdash;the grid, levees, insurance, dams, and the quiet decisions that hold them together.</p>
+        <p>The <strong>Unseen Faultlines documentary</strong> reads the public record on the systems we all depend on&mdash;the grid, levees, insurance, dams, and the quiet decisions that hold them together.</p>
+        <p>These <a href="/episodes/">US infrastructure failure documentaries</a> include the <a href="/episodes/ohio-2-14-p-m-the-alarm-that-failed-quietly/">2003 Northeast Blackout documentary</a>, the <a href="/episodes/oroville-3-44-p-m-188-000-told-to-leave/">Oroville Dam spillway failure documentary</a>, the <a href="/episodes/the-1921-hook-above-paradise/">Camp Fire PG&amp;E documentary</a>, and <a href="/episodes/the-federal-study-on-9-substations-that-could-darken-america/">the federal study on 9 substations</a>.</p>
         <p>Every claim is sourced and every source is linked, so you can read the evidence for yourself.</p>
         <p>Every episode is free to watch on this site and on our <a href="https://www.youtube.com/@UnseenFaultLines" target="_blank" rel="noopener noreferrer">YouTube channel</a>. Questions or source suggestions? Contact us through the channel on <a href="https://www.youtube.com/@UnseenFaultLines" target="_blank" rel="noopener noreferrer">YouTube</a>.</p>
       </div>
     </div>
   </section>
+  <FaqSection
+    items={siteFaqs}
+    heading="Frequently asked questions"
+    intro="Answers about the Unseen Faultlines documentary and its public-record episodes on US infrastructure failures."
+  />
 </BaseLayout>

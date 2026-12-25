@@ -2,19 +2,25 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import EpisodeCard from '../../components/EpisodeCard.astro';
 import { getPublicEpisodes } from '../../lib/episodes';
+import FaqSection from '../../components/FaqSection.astro';
+import { siteFaqs, faqPageJsonLd } from '../../data/faqs';
 
 const episodes = await getPublicEpisodes();
+const faqJsonLd = faqPageJsonLd(siteFaqs, 'https://unseenfaultlines.com/episodes/');
 ---
 <BaseLayout
   title="Episodes"
-  description="Every Unseen Faultlines episode, in one place. Documentary reporting built from the public record."
+  documentTitle="US Infrastructure Failure Documentaries | Unseen Faultlines"
+  description="US infrastructure failure documentaries from Unseen Faultlines, built from the public record. Every claim sourced and every source linked."
   canonicalPath="/episodes/"
+  jsonLd={faqJsonLd}
 >
   <section class="page-hero page-hero--banner">
     <div class="container">
       <p class="eyebrow">The Archive</p>
       <h1>All episodes</h1>
-      <p class="lead">Documentary reporting built from the public record. Every claim sourced, every source linked.</p>
+      <p class="lead">Every Unseen Faultlines episode, including its US infrastructure failure documentaries, built from the public record. Every claim sourced, every source linked.</p>
+      <p class="lead">Start with the <a href="/episodes/ohio-2-14-p-m-the-alarm-that-failed-quietly/">2003 Northeast Blackout documentary</a>, the <a href="/episodes/oroville-3-44-p-m-188-000-told-to-leave/">Oroville Dam spillway failure documentary</a>, the <a href="/episodes/the-1921-hook-above-paradise/">Camp Fire PG&amp;E documentary</a>, or <a href="/episodes/the-federal-study-on-9-substations-that-could-darken-america/">the federal study on 9 substations</a>. Back to the <a href="/">Unseen Faultlines documentary</a> home page.</p>
     </div>
   </section>
 
@@ -36,4 +42,9 @@ const episodes = await getPublicEpisodes();
       </div>
     </div>
   </section>
+  <FaqSection
+    items={siteFaqs}
+    heading="Frequently asked questions"
+    intro="Answers about these US infrastructure failure documentaries, including the 2003 Northeast Blackout, the Oroville Dam spillway failure, and the Camp Fire and PG&E."
+  />
 </BaseLayout>

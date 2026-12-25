@@ -966,3 +966,45 @@ details.transcript summary:hover { color: var(--amber); }
 
 .episode-code { margin: -.35rem 0 1rem; font-size: 1.05rem; letter-spacing: .12em; }
 .short-code { display: block; margin-top: 3px; font-size: 11px; letter-spacing: .08em; }
+
+/* FAQ */
+.faq-section h2 { margin-bottom: 0.75rem; }
+.faq-intro {
+  color: #D7E0EA;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  max-width: 46rem;
+  margin: 0 0 1.5rem;
+}
+.faq-section--narrow { padding-top: 2.25rem; }
+.faq-inner { max-width: var(--content); }
+.faq-list { display: grid; gap: 1rem; }
+.faq-item {
+  border: 1px solid var(--rule-subtle);
+  background: var(--panel);
+  padding: 1.15rem 1.35rem 1.25rem;
+}
+.faq-item h3 {
+  color: var(--text);
+  font-size: 1.15rem;
+  line-height: 1.35;
+  margin: 0 0 0.65rem;
+}
+.faq-item p {
+  color: #D7E0EA;
+  font-size: 1.02rem;
+  line-height: 1.75;
+  margin: 0;
+}
+.faq-links {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.1rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+}
+.faq-links a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}

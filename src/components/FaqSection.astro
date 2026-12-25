@@ -1,0 +1,43 @@
+---
+import type { FaqItem } from '../data/faqs';
+
+interface Props {
+  items: FaqItem[];
+  heading?: string;
+  intro?: string;
+  id?: string;
+  narrow?: boolean;
+}
+
+const {
+  items,
+  heading = 'Frequently asked questions',
+  intro,
+  id = 'faq',
+  narrow = false,
+} = Astro.props;
+---
+<section class:list={['section', 'section-rule', 'faq-section', narrow && 'faq-section--narrow']} aria-labelledby={id + '-heading'} id={id}>
+  <div class:list={[narrow ? 'faq-inner' : 'container']}>
+    <p class="eyebrow">Questions</p>
+    <h2 id={id + '-heading'}>{heading}</h2>
+    {intro && <p class="faq-intro">{intro}</p>}
+    <div class="faq-list">
+      {items.map((item) => (
+        <article class="faq-item">
+          <h3>{item.question}</h3>
+          <p>{item.answer}</p>
+          {item.links && item.links.length > 0 && (
+            <ul class="faq-links">
+              {item.links.map((link) => (
+                <li>
+                  <a href={link.href} {...(link.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{link.label}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
