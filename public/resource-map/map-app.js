@@ -3,7 +3,7 @@
 
   const DATA = window.UF_DATA;
   const app = document.getElementById("app");
-  const stage = document.getElementById("mapStage");
+  const stage = document.getElementById("main");
   const host = document.getElementById("levelHost");
   const fxLayer = document.getElementById("fxLayer");
   const backButton = document.getElementById("backButton");
@@ -701,6 +701,8 @@
   }
 
   function updateChrome(path) {
+    // On the top-level view there is nowhere to go back to, so hide the button instead of showing it greyed out.
+    backButton.hidden = path.length === 0;
     backButton.disabled = path.length === 0;
     app.dataset.level = path[0] || "site";
     breadcrumbs.replaceChildren();
@@ -936,7 +938,13 @@
       searchDropdown.append(result);
     });
 
-    const show = Boolean(query.trim() && searchResults.length);
+    const noResults = Boolean(query.trim()) && searchResults.length === 0;
+    if (noResults) {
+      const empty = element("p", "map-search-empty", "No results found for \u201c" + query.trim() + "\u201d. Try an episode number, title, place or topic.");
+      empty.setAttribute("role", "status");
+      searchDropdown.append(empty);
+    }
+    const show = Boolean(query.trim() && (searchResults.length || noResults));
     searchDropdown.hidden = !show;
     searchInput.setAttribute("aria-expanded", show ? "true" : "false");
     return searchResults.length;
@@ -1088,9 +1096,10 @@
       .short-crack-group .crack-branch { stroke-width: .65; }
 
       .map-search { position: relative; z-index: 90; flex: 0 1 350px; width: min(350px, 32vw); }
-      #mapSearch { appearance: none; width: 100%; height: 32px; border: 1px solid rgba(143,163,191,.28); border-radius: 5px; outline: 0; background: rgba(14,29,53,.9); color: var(--text); padding: 6px 30px 6px 11px; font-family: var(--body); font-size: 12px; line-height: 1.2; }
+      #mapSearch { appearance: none; width: 100%; height: 32px; border: 1px solid rgba(143,163,191,.28); border-radius: 5px; background: rgba(14,29,53,.9); color: var(--text); padding: 6px 30px 6px 11px; font-family: var(--body); font-size: 12px; line-height: 1.2; }
       #mapSearch::placeholder { color: var(--muted); opacity: .85; }
-      #mapSearch:focus { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(232,155,45,.1); }
+      #mapSearch:focus { border-color: var(--amber); }
+      #mapSearch:focus-visible { outline: 2px solid var(--amber-hover); outline-offset: 3px; border-color: var(--amber-hover); }
       #mapSearch::-webkit-search-cancel-button { cursor: pointer; }
       .map-search-results { position: absolute; top: calc(100% + 7px); right: 0; width: min(440px, 88vw); max-height: 360px; overflow-y: auto; padding: 5px; border: 1px solid rgba(232,155,45,.38); border-radius: 7px; background: rgba(14,29,53,.985); box-shadow: 0 16px 38px rgba(0,0,0,.45); scrollbar-width: thin; scrollbar-color: rgba(232,155,45,.35) transparent; }
       .map-search-results[hidden] { display: none; }

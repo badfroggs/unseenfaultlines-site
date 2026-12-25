@@ -60,6 +60,32 @@ const isDev = import.meta.env.PUBLIC_DEV_SITE === '1';
 const title = 'Resource Map | Unseen Faultlines';
 const description = 'An interactive map of every Unseen Faultlines episode and the public records behind it. Search by episode number, title, place or topic.';
 const canonical = new URL('/resource-map/', Astro.site ?? 'https://unseenfaultlines.com').toString();
+const siteUrl = new URL('/', Astro.site ?? 'https://unseenfaultlines.com').toString();
+const imageUrl = new URL('/brand/emblem-v3.png', Astro.site ?? 'https://unseenfaultlines.com').toString();
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  '@id': canonical,
+  name: title,
+  description,
+  url: canonical,
+  inLanguage: 'en',
+  isPartOf: { '@type': 'WebSite', '@id': new URL('/#website', siteUrl).toString(), name: 'Unseen Faultlines', url: siteUrl },
+  publisher: { '@type': 'Organization', '@id': new URL('/#organization', siteUrl).toString(), name: 'Unseen Faultlines', url: siteUrl },
+  mainEntity: {
+    '@type': 'ItemList',
+    name: 'Unseen Faultlines episodes',
+    numberOfItems: episodes.length,
+    itemListElement: [...episodes].sort((a, b) => a.num - b.num).map((e) => ({
+      '@type': 'ListItem',
+      position: e.num,
+      name: e.data.title,
+      url: new URL('/episodes/' + e.data.slug + '/', siteUrl).toString(),
+    })),
+  },
+};
+const epCode = (n: number) => 'E' + String(n).padStart(4, '0');
+const episodesOldestFirst = [...episodes].sort((a, b) => a.num - b.num);
 ---
 <!doctype html>
 <html lang="en">
@@ -79,9 +105,15 @@ const canonical = new URL('/resource-map/', Astro.site ?? 'https://unseenfaultli
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
-  <meta property="og:image" content={new URL('/brand/emblem-v3.png', Astro.site ?? 'https://unseenfaultlines.com').toString()} />
+  <meta property="og:image" content={imageUrl} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={imageUrl} />
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
 </head>
 <body class="resource-map-page">
+  <a class="skip-link" href="#main">Skip to content</a>
   <div class="app" id="app">
     <header class="site-header">
       <a class="brand-lockup" href="/" aria-label="Unseen Faultlines home">
@@ -98,11 +130,26 @@ const canonical = new URL('/resource-map/', Astro.site ?? 'https://unseenfaultli
 
     <div class="subheader">
       <nav class="breadcrumbs" id="breadcrumbs" aria-label="Breadcrumb"><ol></ol></nav>
-      <button class="back-button" id="backButton" type="button" disabled><span class="back-arrow" aria-hidden="true">&larr;</span> Back</button>
+      <button class="back-button" id="backButton" type="button" hidden><span class="back-arrow" aria-hidden="true">&larr;</span> Back</button>
     </div>
 
-    <main class="map-stage" id="mapStage" aria-label="Interactive resource map">
-      <div class="level-host" id="levelHost"></div>
+    <main class="map-stage" id="main" aria-labelledby="map-heading" tabindex="-1">
+      <div class="level-host" id="levelHost">
+        {/* Static, crawlable introduction. The map script replaces it with the interactive map once JavaScript runs. */}
+        <div class="map-intro">
+          <h1 id="map-heading">Resource Map</h1>
+          <p>An interactive map of every Unseen Faultlines episode and the public records behind it. Open an episode to see its chapters, the sources it cites and its Shorts, or browse the sources by kind of record. {all.length} sources across {episodes.length} episodes.</p>
+          <nav aria-label="Episodes on the Resource Map">
+            <h2>Episodes</h2>
+            <ul class="map-intro-list">
+              {episodesOldestFirst.map((e) => (
+                <li><a href={'/episodes/' + e.data.slug + '/'}><span class="ep-num">{epCode(e.num)}</span> {e.data.title}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <p><a href="/resources/">Open the full Resources page</a></p>
+        </div>
+      </div>
       <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
     </main>
 

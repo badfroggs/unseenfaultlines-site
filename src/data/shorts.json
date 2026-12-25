@@ -1,4 +1,16 @@
 {
+  "camp-fire-main": [
+    {
+      "id": "j6CfAB9kPuk",
+      "title": "7.8 Miles in 45 Minutes",
+      "published_at": "2026-12-17T16:00:17+00:00"
+    },
+    {
+      "id": "8HcbDCTMn3I",
+      "title": "71 Cents on the Dollar",
+      "published_at": "2026-12-17T23:00:21+00:00"
+    }
+  ],
   "ep01-main": [
     {
       "id": "TqTmiMAMcPc",
@@ -89,6 +101,18 @@
       "published_at": "2026-12-12T23:00:22+00:00"
     }
   ],
+  "ne-blackout-main": [
+    {
+      "id": "qgsLwjUp3X8",
+      "title": "The Alarm Went Silent at 2:14",
+      "published_at": "2026-12-19T16:00:09+00:00"
+    },
+    {
+      "id": "MXbsCgK9GDQ",
+      "title": "Between 0 and 2 Feet per Second",
+      "published_at": "2026-12-19T23:00:04+00:00"
+    }
+  ],
   "oroville-main": [
     {
       "id": "lS3DvYPy4EY",
@@ -99,6 +123,33 @@
       "id": "DWePWVYEvSc",
       "title": "Nine Minutes Before 188,000 Were Told to Leave",
       "published_at": "2026-12-15T23:00:19+00:00"
+    }
+  ],
+  "power-grid-main": [
+    {
+      "id": "j2VGBvl4guQ",
+      "title": "As Few as Nine Substations",
+      "published_at": "2026-12-22T16:00:13+00:00"
+    },
+    {
+      "id": "xaKVR-1IfNU",
+      "title": "Seventeen Transformers Hit, and No Outages",
+      "published_at": "2026-12-22T23:00:17+00:00"
+    },
+    {
+      "id": "GbgKB09f1Fc",
+      "title": "Large Power Transformers Cannot Come Off a Shelf",
+      "published_at": "2026-12-23T16:00:32+00:00"
+    },
+    {
+      "id": "_gSx1PD9thM",
+      "title": "The Longest Blackout in U.S. History",
+      "published_at": "2026-12-24T16:00:06+00:00"
+    },
+    {
+      "id": "tdGqiAhi3PI",
+      "title": "How Enron Built Fake Power Grid Traffic Jams",
+      "published_at": "2026-12-25T16:00:36+00:00"
     }
   ],
   "ss-audit-main": [

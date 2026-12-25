@@ -6,6 +6,8 @@ import { socialLinks } from '../data/social';
 
 interface Props {
   title: string;
+  /** Optional exact <title> text (used as-is, no brand suffix) so episode pages can stay near 60 characters. */
+  documentTitle?: string;
   description: string;
   canonicalPath?: string;
   image?: string;
@@ -16,6 +18,7 @@ interface Props {
 
 const {
   title,
+  documentTitle,
   description,
   canonicalPath,
   image = '/brand/emblem-v3.png',
@@ -64,13 +67,14 @@ const orgJsonLd = {
 const imageUrl = image.startsWith('http') ? image : new URL(image, site).toString();
 const isDev = import.meta.env.PUBLIC_DEV_SITE === '1';
 const fullTitle = title === 'Unseen Faultlines' ? title : `${title} | Unseen Faultlines`;
+const headTitle = documentTitle ?? fullTitle;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{fullTitle}</title>
+    <title>{headTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />

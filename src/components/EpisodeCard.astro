@@ -10,9 +10,12 @@ interface Props {
   durationSec: number;
   summary: string[];
   num?: number;
+  /** Heading level for the card title: h3 under a section h2 (home), h2 directly under the page h1 (/episodes/). */
+  headingLevel?: 'h2' | 'h3';
 }
 
-const { title, slug, videoId, publishedAt, durationSec, summary, num } = Astro.props;
+const { title, slug, videoId, publishedAt, durationSec, summary, num, headingLevel = 'h3' } = Astro.props;
+const Heading = headingLevel;
 const href = `/episodes/${slug}/`;
 const thumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 const date = formatDateShort(publishedAt);
@@ -26,7 +29,7 @@ const excerpt = summary[0] ?? '';
   </a>
   <div class="card-body">
     {(num || date) && <p class="card-date">{num && <span class="ep-num">{episodeLabel(num)}</span>}{num && date && <span class="ep-num-sep" aria-hidden="true"> / </span>}{date}</p>}
-    <h3 class="card-title"><a href={href}>{title}</a></h3>
+    <Heading class="card-title"><a href={href}>{title}</a></Heading>
     {excerpt && <p class="card-summary">{excerpt}</p>}
   </div>
 </article>

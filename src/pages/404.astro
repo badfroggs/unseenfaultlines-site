@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout
+  title="Page not found"
+  description="This page could not be found on Unseen Faultlines. Browse every episode, the Resource Map, or the sources behind the reporting."
+  canonicalPath="/404.html"
+>
+  <section class="page-hero">
+    <div class="container">
+      <p class="eyebrow">Error 404</p>
+      <h1>Page not found</h1>
+      <p class="lead">The page you were looking for is not here. It may have moved, or the link may be mistyped. Every episode is still one click away.</p>
+      <div class="hero-actions-row notfound-actions">
+        <a class="btn" href="/">Home</a>
+        <a class="btn btn-outline" href="/episodes/">All episodes</a>
+        <a class="text-link" href="/resource-map/">Resource Map</a>
+        <a class="text-link" href="/resources/">Resources</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .notfound-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+  }
+</style>

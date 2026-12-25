@@ -33,6 +33,63 @@ const watchUrl = youtubeWatchUrl(ep.video_id);
 const ogImage = `https://i.ytimg.com/vi/${ep.video_id}/maxresdefault.jpg`;
 const description = ep.summary[0] ?? `Watch ${ep.title} from Unseen Faultlines.`;
 
+// Search-result snippets: keep <title> near 60 characters and the meta description at 155 or fewer,
+// cutting only at sentence, clause or word boundaries. The visible page title and JSON-LD stay unchanged.
+const BRAND_SUFFIX = ' | Unseen Faultlines';
+const SHORT_TITLES: Record<string, string> = {
+  'california-s-fair-plan-nearly-ran-out-of-money': 'California FAIR Plan: $1 Billion Assessment After 2025 Fires',
+  'denied-until-declassified': 'FBI COINTELPRO: 2,340 Approved Actions in Domestic Programs',
+  'ohio-2-14-p-m-the-alarm-that-failed-quietly': '2003 Northeast Blackout: 50 Million Without Power',
+  'texas-was-4-minutes-and-37-seconds-from-a-total-blackout-here-s-why': 'Texas 2021: 4 Minutes 37 Seconds From a Total Blackout',
+  'oroville-3-44-p-m-188-000-told-to-leave': 'Oroville Dam: 188,000 Told to Leave at 3% Spillway Flow',
+  'these-levees-sit-below-sea-level-most-of-california-depends-on-them': 'Sacramento-San Joaquin Delta: Levees Guard Land Below Water',
+};
+const SHORT_DESCRIPTIONS: Record<string, string> = {
+  'the-levee-that-failed-on-a-sunny-day': "On June 3, 2004, a levee on Upper Jones Tract in California's Sacramento-San Joaquin Delta failed in clear, dry weather. There was no storm.",
+  'these-levees-sit-below-sea-level-most-of-california-depends-on-them': "In California's Sacramento-San Joaquin Delta, farmland sits as much as 25 feet below the water around it, held back by earthen levees.",
+};
+function trimWords(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const i = cut.lastIndexOf(' ');
+  return (i > 0 ? cut.slice(0, i) : cut).replace(/[\s,;:\-\u2013\u2014]+$/, '');
+}
+function seoTitle(title: string, slug: string): string {
+  if (SHORT_TITLES[slug]) return SHORT_TITLES[slug];
+  if ((title + BRAND_SUFFIX).length <= 60) return title + BRAND_SUFFIX;
+  if (title.length <= 60) return title;
+  return trimWords(title, 60);
+}
+const SENTENCE_ABBR = new Set(['U.S.', 'a.m.', 'p.m.', 'Mr.', 'Ms.', 'Dr.', 'St.', 'No.', 'vs.', 'Inc.']);
+function splitSentences(text: string): string[] {
+  const parts = text.split(/(?<=[.!?]["”'])\s+(?=[A-Z0-9"'“])|(?<=[.!?])\s+(?=[A-Z0-9"'“])/);
+  const out: string[] = [];
+  for (const part of parts) {
+    const prev = out[out.length - 1];
+    if (prev && SENTENCE_ABBR.has(prev.split(/\s+/).pop() ?? '')) out[out.length - 1] = prev + ' ' + part;
+    else out.push(part);
+  }
+  return out;
+}
+function seoDescription(text: string, slug: string, max = 155): string {
+  if (SHORT_DESCRIPTIONS[slug]) return SHORT_DESCRIPTIONS[slug];
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  let out = '';
+  for (const s of splitSentences(clean)) {
+    const cand = (out + ' ' + s).trim();
+    if (cand.length <= max) out = cand;
+    else break;
+  }
+  if (out.length >= 50) return out;
+  const window = clean.slice(0, max);
+  const clause = Math.max(window.lastIndexOf(', '), window.lastIndexOf('; '), window.lastIndexOf(': '));
+  if (clause >= 90) return window.slice(0, clause).replace(/[\s,;:]+$/, '') + '.';
+  return trimWords(clean, max - 1) + '…';
+}
+const documentTitle = seoTitle(ep.title, ep.slug);
+const metaDescription = seoDescription(description, ep.slug);
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'VideoObject',
@@ -60,7 +117,8 @@ const jsonLd = {
 ---
 <BaseLayout
   title={ep.title}
-  description={description}
+  documentTitle={documentTitle}
+  description={metaDescription}
   canonicalPath={`/episodes/${ep.slug}/`}
   image={ogImage}
   ogType="video.other"
