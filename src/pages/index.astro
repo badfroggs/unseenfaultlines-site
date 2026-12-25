@@ -17,13 +17,15 @@ const latest = rest.slice(0, 6);
   {featured && (
     <section class="hero" aria-label="Featured episode">
       <div class="container hero-grid">
-        <div class="hero-copy">
+        <div class="hero-intro">
           <p class="eyebrow">The Public Record &middot; <span class="ep-num">{episodeLabel(featured.num)}</span></p>
           <div class="meta">
             {featured.data.published_at && <span>{formatDate(featured.data.published_at)}</span>}
             <span class="sep" aria-hidden="true">/</span>
             <span>{formatDuration(featured.data.duration_sec)}</span>
           </div>
+        </div>
+        <div class="hero-copy">
           <h1>{featured.data.title}</h1>
           <p class="hero-summary">{featured.data.summary[0]}</p>
           <div class="hero-actions">
