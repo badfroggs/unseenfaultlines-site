@@ -84,6 +84,9 @@
     }
     var next = isNum(tile.value) ? tile.value : null;
     var previous = isNum(el._ufDisplayValue) ? el._ufDisplayValue : null;
+    // Period switches snap straight to the true value: the old 700ms count-up showed
+    // misleading in-between numbers right after clicking Day/Week/Month/Year/All time.
+    animate = false;
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.classList.toggle('summary-value-muted', next === null);
     if (next === null) {
@@ -426,10 +429,12 @@
   }
   function bindTableSort(){
     document.querySelectorAll('#episodesTable th.sortable').forEach(function(th){
-      th.setAttribute('tabindex','0'); th.setAttribute('role','button');
+      // Sorting is a real <button> inside the <th>; fall back to the <th> for older markup.
+      var target=th.querySelector('button.sort-btn') || th;
+      if(target===th){ th.setAttribute('tabindex','0'); th.setAttribute('role','button'); }
       function activate(){ var key=th.getAttribute('data-sort'); if(state.sortKey===key){ state.sortDir = state.sortDir==='asc'?'desc':'asc'; } else { state.sortKey=key; state.sortDir=(key==='title'||key==='type')?'asc':'desc'; } renderEpisodes(); }
-      th.addEventListener('click', activate);
-      th.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); activate(); } });
+      target.addEventListener('click', activate);
+      if(target===th) th.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); activate(); } });
     });
   }
   function bindFilters(){
@@ -531,7 +536,7 @@
         var barW = pct != null ? Math.max(0, Math.min(100, pct)) : 0;
         rows += '<li class="traffic-row">'
           + '<div class="traffic-row-main"><span class="traffic-label">' + esc(label) + '</span>'
-          + '<span class="traffic-metrics"><span class="traffic-views">' + (isNum(val) ? esc(fmtNum(val)) : '?') + ' views</span>'
+          + '<span class="traffic-metrics"><span class="traffic-views">' + (isNum(val) ? esc(fmtNum(val)) + (val === 1 ? ' view' : ' views') : '?') + '</span>'
           + '<span class="traffic-pct">' + esc(pctText) + '</span></span></div>'
           + '<div class="traffic-bar" aria-hidden="true"><span class="traffic-bar-fill" style="width:' + barW.toFixed(1) + '%"></span></div>'
           + '</li>';
@@ -596,7 +601,7 @@
       });
       if (!rows) rows = '<tr><td colspan="6" class="empty-cell">' + esc(emptyMessage('No data')) + '</td></tr>';
       html += '<article class="panel"><div class="panel-head"><h3>' + esc(name) + '</h3><p class="panel-sub">Videos listed on ' + esc(name) + ', most views first</p></div>' +
-        '<div class="table-wrap" tabindex="0"><table class="data-table compact"><thead><tr><th>Title</th><th>Type</th><th>Published</th><th class="num">Views</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead><tbody>' + rows + '</tbody></table></div></article>';
+        '<div class="table-wrap" tabindex="0"><table class="data-table compact"><thead><tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Published</th><th scope="col" class="num">Views</th><th scope="col" class="num">Likes</th><th scope="col" class="num">Comments</th></tr></thead><tbody>' + rows + '</tbody></table></div></article>';
     });
     host.innerHTML = html;
   }

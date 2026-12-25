@@ -149,12 +149,12 @@ check_no_email() {
   echo "    No email patterns in $file"
 }
 
-check_no_email "web/data/stats.json"
-check_no_email "web/index.html"
-check_no_email "web/app.js"
-check_no_email "web/charts.js"
-check_no_email "web/data/charts.json"
-for f in web/vendor/*.js; do check_no_email "$f"; done
+# Every static HTML/JS/JSON file served from web/ (all tabs, including Marketing, Website and
+# Recommendations, plus every data file), so new pages are covered automatically.
+shopt -s nullglob
+EMAIL_SCAN_FILES=(web/data/stats.json web/*.html web/*.js web/*.json web/data/*.html web/data/*.js web/data/*.json web/vendor/*.js)
+shopt -u nullglob
+for f in "${EMAIL_SCAN_FILES[@]}"; do check_no_email "$f"; done
 
 # Step 4: read Cloudflare credentials.
 echo "==> Step 4: Loading Cloudflare credentials"

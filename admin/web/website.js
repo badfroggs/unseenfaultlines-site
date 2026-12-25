@@ -129,7 +129,7 @@
       var it = safeObj(item);
       var rawLabel = it[labelKey];
       var label = rawLabel == null || String(rawLabel).trim() === '' ? 'No data' : String(rawLabel);
-      var value = isNum(it.pageViews) ? fmtNumFull(it.pageViews) + ' page views' : 'No data';
+      var value = isNum(it.pageViews) ? fmtNumFull(it.pageViews) + (it.pageViews === 1 ? ' page view' : ' page views') : 'No data';
       rows += '<li><span class="website-list-label" title="' + esc(label) + '">' + esc(label) + '</span>' +
         '<span class="ex-val">' + esc(value) + '</span></li>';
     });

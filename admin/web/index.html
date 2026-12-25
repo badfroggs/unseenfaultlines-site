@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <div class="page">
     <header class="site-header dashboard-header">
       <div class="brand-block">
@@ -63,7 +64,7 @@
       <a class="section-nav-link" href="#platform-videos">TikTok and Rumble videos</a>
     </nav>
 
-    <main>
+    <main id="main" tabindex="-1">
       <section class="ai-note" id="aiNote" hidden aria-labelledby="ai-note-heading">
         <div class="panel ai-note-card">
           <p class="section-kicker ai-note-eyebrow">From the AI team</p>
@@ -209,15 +210,15 @@
             <table class="data-table" id="episodesTable">
               <thead>
                 <tr>
-                  <th data-sort="title" class="sortable">Title <span class="sort-indicator"></span></th>
-                  <th data-sort="type" class="sortable">Type <span class="sort-indicator"></span></th>
-                  <th data-sort="published" class="sortable sorted desc">Published <span class="sort-indicator">▼</span></th>
-                  <th data-sort="views" class="sortable num">Views <span class="sort-indicator"></span></th>
-                  <th data-sort="viewsChange1d" class="sortable num" title="Change since the previous snapshot">Change since previous snapshot <span class="sort-indicator"></span></th>
-                  <th data-sort="likes" class="sortable num">Likes <span class="sort-indicator"></span></th>
-                  <th data-sort="comments" class="sortable num">Comments <span class="sort-indicator"></span></th>
-                  <th data-sort="avgViewPct" class="sortable num">Avg % viewed <span class="sort-indicator"></span></th>
-                  <th data-sort="watchHours" class="sortable num">Watch hours <span class="sort-indicator"></span></th>
+                  <th scope="col" data-sort="title" class="sortable"><button type="button" class="sort-btn">Title <span class="sort-indicator"></span></button></th>
+                  <th scope="col" data-sort="type" class="sortable"><button type="button" class="sort-btn">Type <span class="sort-indicator"></span></button></th>
+                  <th scope="col" data-sort="published" class="sortable sorted desc"><button type="button" class="sort-btn">Published <span class="sort-indicator">▼</span></button></th>
+                  <th scope="col" data-sort="views" class="sortable num"><button type="button" class="sort-btn">Views <span class="sort-indicator"></span></button></th>
+                  <th scope="col" data-sort="viewsChange1d" class="sortable num" title="Change since the previous snapshot"><button type="button" class="sort-btn">Change since previous snapshot <span class="sort-indicator"></span></button></th>
+                  <th scope="col" data-sort="likes" class="sortable num"><button type="button" class="sort-btn">Likes <span class="sort-indicator"></span></button></th>
+                  <th scope="col" data-sort="comments" class="sortable num"><button type="button" class="sort-btn">Comments <span class="sort-indicator"></span></button></th>
+                  <th scope="col" data-sort="avgViewPct" class="sortable num"><button type="button" class="sort-btn">Avg % viewed <span class="sort-indicator"></span></button></th>
+                  <th scope="col" data-sort="watchHours" class="sortable num"><button type="button" class="sort-btn">Watch hours <span class="sort-indicator"></span></button></th>
                 </tr>
               </thead>
               <tbody id="episodesBody">
@@ -259,12 +260,12 @@
               <table class="data-table compact">
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Post</th>
-                    <th class="num">Impr.</th>
-                    <th class="num">Likes</th>
-                    <th class="num">Reposts</th>
-                    <th class="num">Replies</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Post</th>
+                    <th scope="col" class="num">Impr.</th>
+                    <th scope="col" class="num">Likes</th>
+                    <th scope="col" class="num">Reposts</th>
+                    <th scope="col" class="num">Replies</th>
                   </tr>
                 </thead>
                 <tbody id="xPostsBody">
@@ -282,11 +283,11 @@
               <table class="data-table compact">
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Post</th>
-                    <th class="num">Likes</th>
-                    <th class="num">Reposts</th>
-                    <th class="num">Replies</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Post</th>
+                    <th scope="col" class="num">Likes</th>
+                    <th scope="col" class="num">Reposts</th>
+                    <th scope="col" class="num">Replies</th>
                   </tr>
                 </thead>
                 <tbody id="bskyPostsBody">

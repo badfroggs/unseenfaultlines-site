@@ -33,6 +33,15 @@
     return node;
   }
 
+  // Episode codes are shown in the public site's E0001 format (E1 -> E0001). BATCH and other codes are unchanged.
+  function displayCode(v) {
+    var s = String(v == null ? '' : v).trim();
+    var m = s.match(/^E(\d{1,4})$/i);
+    if (!m) return s;
+    var n = m[1];
+    while (n.length < 4) n = '0' + n;
+    return 'E' + n;
+  }
   function displayText(v) {
     if (v === null || v === undefined || String(v).trim() === '') return 'No data';
     return String(v);
@@ -182,11 +191,31 @@
   }
 
   /* ---------- Summary strip by change type ---------- */
-  function renderTypeSummary() {
+  // Recompute "Results by change type" from the changes currently shown in the list.
+  var TYPE_ORDER = ['title', 'thumbnail', 'description', 'shorts_funnel'];
+  function summarizeChanges(changes) {
+    var present = {};
+    changes.forEach(function (c) { present[typeKey(c.change_type)] = true; });
+    var keys = TYPE_ORDER.concat(Object.keys(present).filter(function (k) { return TYPE_ORDER.indexOf(k) === -1; }).sort());
+    return keys.map(function (k) {
+      var items = changes.filter(function (c) { return typeKey(c.change_type) === k; });
+      var counts = { planned: 0, live: 0, evaluated: 0 };
+      var lifts = [];
+      items.forEach(function (c) {
+        var st = norm(c.status);
+        if (Object.prototype.hasOwnProperty.call(counts, st)) counts[st] += 1;
+        var lift = safeObj(c.window).lift_pct;
+        if ((st === 'live' || st === 'evaluated') && isNumber(lift)) lifts.push(lift);
+      });
+      var avg = lifts.length ? Math.round(lifts.reduce(function (a, b) { return a + b; }, 0) / lifts.length * 10) / 10 : null;
+      return { type: k, total: items.length, counts: counts, measured: lifts.length, avg_lift_pct: avg };
+    });
+  }
+  function renderTypeSummary(summary) {
     var c = $('typeSummary');
     if (!c) return;
     c.textContent = '';
-    state.summary.forEach(function (s) {
+    safeArr(summary || state.summary).forEach(function (s) {
       s = safeObj(s);
       var card = el('article', 'marketing-type-card');
       card.appendChild(el('h4', 'marketing-type-name', typeLabel(s.type)));
@@ -375,9 +404,9 @@
   function searchMatch(group, changes) {
     var q = norm(state.query);
     if (!q) return true;
-    var hay = [group.code, group.video_title, group.video_id];
+    var hay = [group.code, displayCode(group.code), group.video_title, group.video_id];
     changes.forEach(function (c) {
-      hay.push(c.code, c.video_title, c.before, c.after, c.hypothesis, c.outcome_note);
+      hay.push(c.code, displayCode(c.code), c.video_title, c.before, c.after, c.hypothesis, c.outcome_note);
     });
     var text = hay.map(function (v) { return norm(v); }).join(' \u0001 ');
     // Every word typed must appear somewhere.
@@ -437,7 +466,7 @@
     var detailId = 'marketing-detail-' + idx;
     btn.setAttribute('aria-controls', detailId);
 
-    btn.appendChild(el('span', 'marketing-code-badge' + (g.is_batch ? ' is-batch' : ''), displayText(g.code || (g.is_batch ? 'BATCH' : null))));
+    btn.appendChild(el('span', 'marketing-code-badge' + (g.is_batch ? ' is-batch' : ''), g.code ? displayText(displayCode(g.code)) : displayText(g.is_batch ? 'BATCH' : null)));
     btn.appendChild(el('span', 'marketing-row-title', displayText(g.video_title)));
     var n = entry.shown.length;
     btn.appendChild(el('span', 'marketing-row-count', n + ' change' + (n === 1 ? '' : 's')));
@@ -507,6 +536,11 @@
       txt += ' · ' + shownChanges + ' change' + (shownChanges === 1 ? '' : 's');
       countEl.textContent = txt + '.';
     }
+    // Summary cards reflect the filtered rows (every shown change, including rows past "Show more").
+    var shownList = [];
+    groups.forEach(function (e) { e.shown.forEach(function (ch) { shownList.push(ch); }); });
+    renderTypeSummary(summarizeChanges(shownList));
+
     if (!groups.length) {
       list.appendChild(el('div', 'rec-empty', v.totalGroups ? 'No videos match these filters or search.' : 'No changes to show yet.'));
     }
