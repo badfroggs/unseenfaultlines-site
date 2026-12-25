@@ -114,6 +114,22 @@ except Exception as e:
 print("    stats.json is valid JSON")
 PY
 
+# Website stats guard: refuse to publish a Website tab that would show "No data"
+# while Cloudflare breakdowns show real traffic (daily totals missing).
+python3 - <<'PYGUARD'
+import json, sys
+s = json.load(open("web/data/stats.json", encoding="utf-8"))
+w = s.get("website") or {}
+if w.get("available"):
+    periods = w.get("periods") or {}
+    traffic = any((p or {}).get("topPages") or (p or {}).get("countries") for p in periods.values())
+    if traffic and not (w.get("days") or {}):
+        print("ERROR: website stats have traffic breakdowns but no daily totals; refusing to publish 'No data'.", file=sys.stderr)
+        sys.exit(1)
+    a = periods.get("all") or {}
+    print(f"    website stats OK (fetchedAt {w.get('fetchedAt')}, all-time pageViews={a.get('pageViews')}, visits={a.get('visits')}, days={len(w.get('days') or {})})")
+PYGUARD
+
 # Check for email address patterns in stats.json, index.html, app.js.
 EMAIL_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 check_no_email() {
@@ -158,6 +174,12 @@ export CLOUDFLARE_ACCOUNT_ID="052db0b1c0a91a1b4ae8542a5a45083c"
 
 # Step 5: deploy via Wrangler, then verify via Cloudflare API.
 echo "==> Step 5: Deploying to Cloudflare Pages (uf-admin)"
+
+# Wrangler cache: keep it in a private user-owned folder. Without this, Wrangler walks up to the
+# root-owned /node_modules and fails with EACCES on /node_modules/.cache/wrangler.
+# Wrangler 4.176 honors WRANGLER_CACHE_DIR (not CACHE_DIR).
+mkdir -p /home/box/.cache/wrangler && chmod 700 /home/box/.cache/wrangler
+export WRANGLER_CACHE_DIR=/home/box/.cache/wrangler
 
 WRANGLER="/workspace/uf-admin-tools/node_modules/.bin/wrangler"
 if [[ ! -x "$WRANGLER" ]]; then

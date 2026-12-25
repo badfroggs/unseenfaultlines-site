@@ -70,8 +70,9 @@ def gql(token: str, query: str, variables: dict) -> dict:
     if not isinstance(payload, dict):
         raise RuntimeError("GraphQL response was not an object")
     if payload.get("errors"):
-        # Do not echo error details that might be sensitive; keep it generic.
-        raise RuntimeError("GraphQL returned errors")
+        # Keep the API's own message (never contains the token) so failures can be diagnosed.
+        msgs = "; ".join(str((e or {}).get("message", ""))[:200] for e in payload["errors"][:3] if isinstance(e, dict))
+        raise RuntimeError(f"GraphQL returned errors: {msgs}")
     data = payload.get("data")
     if not isinstance(data, dict):
         raise RuntimeError("GraphQL response missing data")
@@ -97,6 +98,46 @@ def parse_hour(value: str) -> dt.datetime | None:
         return d.astimezone(dt.timezone.utc)
     except Exception:
         return None
+
+
+def fetch_minute_buckets(token: str, now_utc: dt.datetime) -> list[dict]:
+    """Fallback for the hourly query: same rows grouped by minute (bucket_days handles both)."""
+    query = """
+query($accountTag: String!, $siteTag: String!, $datetime_geq: Time!, $datetime_lt: Time!, $limit: Int!) {
+  viewer {
+    accounts(filter: {accountTag: $accountTag}) {
+      rumPageloadEventsAdaptiveGroups(
+        limit: $limit
+        filter: {siteTag: $siteTag, datetime_geq: $datetime_geq, datetime_lt: $datetime_lt}
+        orderBy: [datetimeMinute_ASC]
+      ) {
+        count
+        sum { visits }
+        dimensions { datetimeMinute }
+      }
+    }
+  }
+}
+"""
+    variables = {
+        "accountTag": ACCOUNT_TAG,
+        "siteTag": SITE_TAG,
+        "datetime_geq": TRACKING_START_UTC,
+        "datetime_lt": iso_z(now_utc),
+        "limit": 10000,
+    }
+    data = gql(token, query, variables)
+    accounts = (((data.get("viewer") or {}).get("accounts")) or [])
+    if not accounts:
+        return []
+    groups = (accounts[0] or {}).get("rumPageloadEventsAdaptiveGroups") or []
+    out = []
+    for row in groups if isinstance(groups, list) else []:
+        if isinstance(row, dict):
+            dims = dict(row.get("dimensions") or {})
+            dims["datetimeHour"] = dims.get("datetimeMinute")
+            out.append({**row, "dimensions": dims})
+    return out
 
 
 def fetch_hourly(token: str, now_utc: dt.datetime) -> list[dict]:
@@ -351,6 +392,16 @@ def main() -> int:
     try:
         hourly = fetch_hourly(token, now_utc)
         days = bucket_days(hourly)
+        if not days:
+            # Hourly came back empty: retry once, then fall back to minute buckets.
+            log("Web analytics: hourly query returned no rows; retrying.")
+            hourly = fetch_hourly(token, now_utc)
+            days = bucket_days(hourly)
+        if not days:
+            hourly = fetch_minute_buckets(token, now_utc)
+            days = bucket_days(hourly)
+            if days:
+                log("Web analytics: used minute-bucket fallback for daily totals.")
 
         periods = {}
         windows = {
@@ -371,6 +422,13 @@ def main() -> int:
             "periods": periods,
         }
 
+        if not days and any((p or {}).get("topPages") or (p or {}).get("countries") for p in periods.values()):
+            # Breakdowns show traffic but daily totals are missing: publishing this would show "No data".
+            log("Web analytics ERROR: breakdowns have traffic but daily totals are empty; kept previous file.")
+            return 1
+        if not days:
+            log("Web analytics WARNING: no daily totals returned (no traffic recorded?).")
+
         OUT.parent.mkdir(parents=True, exist_ok=True)
         tmp = OUT.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
@@ -379,10 +437,10 @@ def main() -> int:
         return 0
     except urllib.error.HTTPError as e:
         log(f"Web analytics failed (HTTP {getattr(e, 'code', '?')}); kept previous file.")
-        return 0
+        return 1
     except Exception as e:
-        log(f"Web analytics failed ({e.__class__.__name__}); kept previous file.")
-        return 0
+        log(f"Web analytics failed ({e.__class__.__name__}: {str(e)[:300]}); kept previous file.")
+        return 1
 
 
 if __name__ == "__main__":

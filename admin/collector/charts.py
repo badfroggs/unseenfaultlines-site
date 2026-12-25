@@ -706,13 +706,24 @@ PLATFORM_CSV_BAD_NOTE = re.compile(r"failed|\[not ok\]|no video list was capture
 PLATFORM_CSV_NAMES = {"tiktok": "TikTok", "rumble": "Rumble"}
 
 
+def _platform_video_key(row: dict) -> str:
+    return (
+        (row.get("video_id") or "").strip()
+        or (row.get("url") or "").strip()
+        or (row.get("title") or "").strip()
+    )
+
+
 def apply_platform_csv(store: dict, csv_path: str) -> dict:
     """TikTok / Rumble from analytics/platform-stats.csv (daily read-only stats, about 9 PM MST).
 
     Same good-run rules as collect.py / platform_page_data.py: drop a run whose account note says the read
     failed; per day and platform keep the latest good run. Followers = account followers (level).
-    Views / likes are cumulative totals on listed videos, so the daily value is the change in that total
-    since the previous recorded day (appears from the second recorded day). Never fills gaps.
+    Views (and Rumble likes) are computed per video against each video's highest previously seen count so
+    partial profile scrapes never produce negative dips or double-count reappearing videos. A video seen
+    for the first time on day i contributes its views only if it was published on or after the previous
+    recorded day (genuinely new upload, not historical backlog); otherwise it establishes a baseline for
+    future gains. TikTok likes use the profile's total likes delta clamped at >= 0.
     Returns {platform: first recorded date}.
     """
     import csv as _csv
@@ -741,10 +752,13 @@ def apply_platform_csv(store: dict, csv_path: str) -> dict:
         k = (day, key[1])
         if k not in per_day or key[0] > per_day[k][0]:
             per_day[k] = key
-    totals = store.setdefault("meta", {}).setdefault("platformCsvTotals", {})
+    meta = store.setdefault("meta", {})
+    totals = meta.setdefault("platformCsvTotals", {})
+    videos_meta = meta.setdefault("platformCsvVideos", {})
     for p in PLATFORM_CSV_NAMES:
         days = sorted(d for (d, pp) in per_day if pp == p)
         ptot = totals.setdefault(p, {})
+        pvids = videos_meta.setdefault(p, {})
         for d in days:
             rs = good[per_day[(d, p)]]
             fol = None
@@ -757,6 +771,18 @@ def apply_platform_csv(store: dict, csv_path: str) -> dict:
             entry = ptot.setdefault(d, {})
             if vids:
                 entry["views"] = sum(safe_int(v.get("views")) or 0 for v in vids)
+                snap: dict = {}
+                for v in vids:
+                    vk = _platform_video_key(v)
+                    if not vk:
+                        continue
+                    vv = safe_int(v.get("views"))
+                    vl = safe_int(v.get("likes"))
+                    pub = (v.get("published") or "").strip()[:10]
+                    prev_v = snap.get(vk)
+                    if prev_v is None or (vv is not None and (prev_v.get("views") or 0) < vv):
+                        snap[vk] = {"views": vv, "likes": vl, "published": pub}
+                pvids[d] = snap
             if p == "tiktok":
                 al = next((safe_int(a.get("likes")) for a in rs if (a.get("scope") or "") == "account" and safe_int(a.get("likes")) is not None), None)
                 if al is not None:
@@ -765,15 +791,69 @@ def apply_platform_csv(store: dict, csv_path: str) -> dict:
                 likes = [safe_int(v.get("likes")) for v in vids if safe_int(v.get("likes")) is not None]
                 if likes:
                     entry["likes"] = sum(likes)
+
+        # Compute per-video daily views (and Rumble per-video daily likes) across recorded days
+        vdays = sorted(d for d in pvids if parse_date(d))
+        last_views: dict[str, int] = {}
+        last_likes: dict[str, int] = {}
+        for i, d in enumerate(vdays):
+            snap = pvids.get(d) or {}
+            if i == 0:
+                for vk, info in snap.items():
+                    vv = safe_int(info.get("views"))
+                    if vv is not None:
+                        last_views[vk] = max(0, vv)
+                    vl = safe_int(info.get("likes"))
+                    if vl is not None:
+                        last_likes[vk] = max(0, vl)
+                continue
+            prev_day = vdays[i - 1]
+            dv = 0
+            dl = 0
+            saw_like = False
+            for vk, info in snap.items():
+                pub = (info.get("published") or "")[:10]
+                is_new_upload = bool(parse_date(pub) and pub >= prev_day)
+                vv = safe_int(info.get("views"))
+                if vv is not None:
+                    vv = max(0, vv)
+                    if vk in last_views:
+                        if vv > last_views[vk]:
+                            dv += vv - last_views[vk]
+                            last_views[vk] = vv
+                    else:
+                        if is_new_upload:
+                            dv += vv
+                        last_views[vk] = vv
+                if p != "tiktok":
+                    vl = safe_int(info.get("likes"))
+                    if vl is not None:
+                        saw_like = True
+                        vl = max(0, vl)
+                        if vk in last_likes:
+                            if vl > last_likes[vk]:
+                                dl += vl - last_likes[vk]
+                                last_likes[vk] = vl
+                        else:
+                            if is_new_upload:
+                                dl += vl
+                            last_likes[vk] = vl
+            set_metric(store, d, p, "views", dv)
+            if p != "tiktok" and saw_like:
+                set_metric(store, d, p, "likes", dl)
+
+        # TikTok daily likes from profile total (clamped >= 0)
         rec = sorted(d for d in ptot if parse_date(d))
-        for i in range(1, len(rec)):
-            prev, cur = ptot[rec[i - 1]] or {}, ptot[rec[i]] or {}
-            for m in ("views", "likes"):
-                a, b = safe_int(prev.get(m)), safe_int(cur.get(m))
+        if p == "tiktok":
+            for i in range(1, len(rec)):
+                prev, cur = ptot[rec[i - 1]] or {}, ptot[rec[i]] or {}
+                a, b = safe_int(prev.get("likes")), safe_int(cur.get("likes"))
                 if a is not None and b is not None:
-                    set_metric(store, rec[i], p, m, b - a)
-        if days or rec:
-            first[p] = min(days + rec)
+                    set_metric(store, rec[i], p, "likes", max(0, b - a))
+
+        all_d = days + rec + vdays
+        if all_d:
+            first[p] = min(all_d)
     return first
 
 
@@ -855,8 +935,8 @@ def build_notes(store: dict, admin_snaps: list, social_snaps: list, yt_fallback_
     for p, nm in PLATFORM_CSV_NAMES.items():
         if p in pc_first:
             notes["subscribers"].append(f"{nm}: follower count from the daily TikTok/Rumble stats file, recorded from {pc_first[p]}.")
-            flow = (f"{nm}: total views and likes on listed videos from the daily TikTok/Rumble stats file, recorded from {pc_first[p]}; "
-                    "daily views and likes are the change in those totals since the previous recorded day, so they appear from the second day.")
+            flow = (f"{nm}: per-video views from the daily TikTok/Rumble stats file, recorded from {pc_first[p]}; "
+                    "daily views sum gains per video against its previous high (plus newly published uploads), so partial video lists never cause negative dips.")
             if p == "rumble":
                 flow += " Rumble likes count only listed videos that show a like count."
             else:

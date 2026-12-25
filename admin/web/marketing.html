@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Unseen Faultlines Admin - Marketing</title>
+  <meta name="description" content="Private marketing dashboard for Unseen Faultlines.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="marketing-page">
+  <div class="page">
+    <header class="site-header">
+      <div class="brand-block">
+        <p class="eyebrow">Private - Unseen Faultlines admin</p>
+        <h1 class="wordmark">UNSEEN FAULTLINES</h1>
+        <p class="subhead">Admin - marketing</p>
+      </div>
+      <div class="header-meta">
+        <div class="header-actions">
+          <a class="header-nav-link" href="index.html">Social</a>
+          <a class="header-nav-link" href="website.html">Website</a>
+          <a class="header-nav-link" href="recommendations.html">Recommendations</a>
+          <a class="header-nav-link is-active" href="marketing.html" aria-current="page">Marketing</a>
+          <nav class="site-switch" aria-label="Site">
+            <span class="site-switch-seg is-active" aria-current="true">Admin</span>
+            <a class="site-switch-seg" href="https://unseenfaultlines.com/?admin=1">Public site</a>
+          </nav>
+          <a class="logout-btn" href="/cdn-cgi/access/logout">Log out</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section" aria-labelledby="marketing-heading">
+        <p class="rec-back-link"><a href="index.html">&larr; Back to dashboard</a></p>
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">YouTube packaging tests</p>
+            <h2 id="marketing-heading">Marketing</h2>
+          </div>
+          <p class="rec-intro">See how ready each upload is, then compare every video's original packaging side by side with each change made over time.</p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="readiness-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Section 1</p>
+            <h2 id="readiness-heading">Readiness scorecard</h2>
+          </div>
+          <p id="auditDate" class="section-note">Audit date: loading...</p>
+        </div>
+        <div id="marketingTotals" class="summary-strip marketing-totals" aria-live="polite"></div>
+        <div id="readinessGroups" class="marketing-readiness-grid" aria-live="polite">
+          <p class="marketing-loading">Loading readiness audit...</p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="changes-heading">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Section 2</p>
+            <h2 id="changes-heading">Change log and before/after tracker</h2>
+          </div>
+          <p class="section-note">Each video shows its Original packaging, then every change in date order. Views come from saved YouTube snapshots; windows that have not run yet show No data.</p>
+        </div>
+
+        <div class="rec-toolbar" aria-label="Marketing change filters">
+          <div class="rec-filter-group">
+            <span class="rec-filter-label" id="filter-status-label">Status</span>
+            <div class="rec-filters" id="statusFilters" role="group" aria-labelledby="filter-status-label">
+              <button type="button" class="rec-filter-btn active" data-filter-group="status" data-filter-value="all" aria-pressed="true">All</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="status" data-filter-value="planned" aria-pressed="false">Planned</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="status" data-filter-value="live" aria-pressed="false">Live</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="status" data-filter-value="evaluated" aria-pressed="false">Evaluated</button>
+            </div>
+          </div>
+          <div class="rec-filter-group">
+            <span class="rec-filter-label" id="filter-type-label">Type</span>
+            <div class="rec-filters" id="typeFilters" role="group" aria-labelledby="filter-type-label">
+              <button type="button" class="rec-filter-btn active" data-filter-group="type" data-filter-value="all" aria-pressed="true">All</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="type" data-filter-value="title" aria-pressed="false">Title</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="type" data-filter-value="thumbnail" aria-pressed="false">Thumbnail</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="type" data-filter-value="description" aria-pressed="false">Description</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="type" data-filter-value="shorts_funnel" aria-pressed="false">Shorts funnel</button>
+            </div>
+          </div>
+          <div class="rec-filter-group">
+            <span class="rec-filter-label" id="filter-format-label">Format</span>
+            <div class="rec-filters" id="formatFilters" role="group" aria-labelledby="filter-format-label">
+              <button type="button" class="rec-filter-btn active" data-filter-group="format" data-filter-value="all" aria-pressed="true">All</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="format" data-filter-value="episode" aria-pressed="false">Episode</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="format" data-filter-value="short" aria-pressed="false">Short</button>
+              <button type="button" class="rec-filter-btn" data-filter-group="format" data-filter-value="batch" aria-pressed="false">Batch</button>
+            </div>
+          </div>
+          <div class="rec-filter-group marketing-search-group">
+            <label class="rec-filter-label" for="marketingSearch">Search</label>
+            <div class="marketing-search-wrap">
+              <input type="search" id="marketingSearch" class="marketing-search" placeholder="Code (E14, E12-S1), title, video ID, or change text" autocomplete="off" spellcheck="false">
+              <button type="button" id="marketingSearchClear" class="marketing-search-clear" aria-label="Clear search" hidden>&times;</button>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="marketing-subhead">Results by change type</h3>
+        <div id="typeSummary" class="marketing-type-strip" aria-live="polite"></div>
+
+        <div class="rec-meta-row marketing-meta-row">
+          <p id="marketingCount" class="rec-count" aria-live="polite">Loading changes...</p>
+          <div class="marketing-expand-actions">
+            <button type="button" class="rec-filter-btn marketing-small-btn" id="expandAllBtn">Expand all</button>
+            <button type="button" class="rec-filter-btn marketing-small-btn" id="collapseAllBtn">Collapse all</button>
+          </div>
+        </div>
+        <div id="marketingList" class="marketing-list marketing-rows" aria-live="polite"></div>
+        <div class="marketing-more-row" id="marketingMoreRow" hidden>
+          <button type="button" class="rec-filter-btn" id="showMoreBtn">Show 50 more</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Only saved audit and performance figures are shown. Missing values are marked No data.</p>
+    </footer>
+  </div>
+
+  <script src="marketing.js"></script>
+  <button type="button" class="back-to-top" id="backToTop" aria-label="Back to top" hidden>&uarr; Top</button>
+  <script>
+    (function () {
+      var b = document.getElementById('backToTop');
+      if (!b) return;
+      function upd() { b.hidden = (window.scrollY || document.documentElement.scrollTop) < 400; }
+      b.addEventListener('click', function () {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      });
+      window.addEventListener('scroll', upd, { passive: true });
+      upd();
+    })();
+  </script>
+</body>
+</html>

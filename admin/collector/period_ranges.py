@@ -39,7 +39,13 @@ def main() -> int:
     def ts(d: dt.date) -> str:
         return str(int(dt.datetime(d.year, d.month, d.day, tzinfo=dt.timezone.utc).timestamp()))
 
-    def total(metric: str, start: dt.date, end_excl: dt.date):
+    # Meta rejects any insights window longer than 30 days ("There cannot be more than
+    # 30 days (2592000 s) between since and until"). Longer ranges (All time once the
+    # channel is past 30 days) are split into <=30-day chunks and summed; chunk totals
+    # are additive (verified Dec 24, 2026 against a day-by-day sum).
+    MAX_CHUNK_DAYS = 30
+
+    def chunk_total(metric: str, start: dt.date, end_excl: dt.date):
         q = urllib.parse.urlencode({
             "metric": metric, "period": "day", "metric_type": "total_value",
             "since": ts(start), "until": ts(end_excl), "access_token": token,
@@ -52,6 +58,19 @@ def main() -> int:
             return None
         v = (items[0].get("total_value") or {}).get("value")
         return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+    def total(metric: str, start: dt.date, end_excl: dt.date):
+        acc = 0
+        seen = False
+        cur = start
+        while cur < end_excl:
+            nxt = min(cur + dt.timedelta(days=MAX_CHUNK_DAYS), end_excl)
+            v = chunk_total(metric, cur, nxt)
+            if v is not None:
+                acc += v
+                seen = True
+            cur = nxt
+        return acc if seen else None
 
     today = dt.datetime.now(DENVER).date()
     tomorrow = today + dt.timedelta(days=1)
@@ -71,7 +90,15 @@ def main() -> int:
                 "end": today.isoformat(),
             }
     except urllib.error.HTTPError as e:
-        print(f"IG range totals failed (HTTP {e.code}); kept previous file.", file=sys.stderr)
+        detail = ""
+        try:
+            detail = str((json.loads(e.read().decode("utf-8", "replace")).get("error") or {}).get("message") or "")
+            if token:
+                detail = detail.replace(token, "[redacted]")
+            detail = detail[:200]
+        except Exception:
+            pass
+        print(f"IG range totals failed (HTTP {e.code}{': ' + detail if detail else ''}); kept previous file.", file=sys.stderr)
         return 0
     except Exception as e:
         print(f"IG range totals failed ({e.__class__.__name__}); kept previous file.", file=sys.stderr)
