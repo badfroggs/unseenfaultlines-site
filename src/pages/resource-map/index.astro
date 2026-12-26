@@ -10,6 +10,7 @@ import '@fontsource/barlow-condensed/700.css';
 import '../../styles/resource-map.css';
 import { getPublicEpisodes, shortsFor } from '../../lib/episodes';
 import { buildResourceGroups } from '../../lib/resources';
+import { archiveSystems } from '../../data/archive';
 import { formatDateShort, normalizeSources, parseSource, shortLabel } from '../../utils';
 
 const episodes = await getPublicEpisodes();
@@ -40,6 +41,12 @@ const data = {
       .filter((s) => s.url)
       .map((s) => ({ label: shortLabel(s.label, 160), url: s.url, host: s.host ?? '' })),
     shorts: shortsFor(e.data.key).map((s, i) => ({ id: s.id, title: s.title, url: 'https://www.youtube.com/shorts/' + s.id, code: 'E' + String(e.num).padStart(4, '0') + '-S' + String(i + 1).padStart(2, '0') })),
+  })),
+  pillars: archiveSystems.map((system) => ({
+    id: system.id,
+    title: system.title,
+    summary: system.summary,
+    slugs: system.slugs,
   })),
   resourceGroups: groups.map((g) => ({
     id: g.id,
@@ -139,6 +146,25 @@ const episodesOldestFirst = [...episodes].sort((a, b) => a.num - b.num);
         <div class="map-intro">
           <h1 id="map-heading">Resource Map</h1>
           <p>An interactive map of every Unseen Faultlines episode and the public records behind it. Open an episode to see its chapters, the sources it cites and its Shorts, or browse the sources by kind of record. {all.length} sources across {episodes.length} episodes.</p>
+          <nav aria-label="Pillars on the Resource Map">
+            <h2>Pillars</h2>
+            <p>The archive is grouped into {archiveSystems.length} systems.</p>
+            {archiveSystems.map((system) => (
+              <section>
+                <h3>{system.title}</h3>
+                <p>{system.summary}</p>
+                <ul class="map-intro-list">
+                  {system.slugs.map((slug) => {
+                    const episode = episodes.find((e) => e.data.slug === slug);
+                    if (!episode) throw new Error('Pillar ' + system.id + ' references missing episode ' + slug);
+                    return (
+                      <li><a href={'/episodes/' + episode.data.slug + '/'}><span class="ep-num">{epCode(episode.num)}</span> {episode.data.title}</a></li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </nav>
           <nav aria-label="Episodes on the Resource Map">
             <h2>Episodes</h2>
             <ul class="map-intro-list">

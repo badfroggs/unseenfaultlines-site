@@ -20,6 +20,13 @@
   const rangeById = new Map();
   const rangeByEpisode = new Map();
   const origins = new Map();
+  const pillars = Array.isArray(DATA.pillars) ? DATA.pillars : [];
+  const pillarById = new Map(pillars.map(pillar => [pillar.id, pillar]));
+  const pillarByEpisode = new Map();
+  pillars.forEach(pillar => {
+    pillar.episodes = (pillar.slugs || []).map(slug => episodeBySlug.get(slug)).filter(Boolean);
+    pillar.episodes.forEach(episode => pillarByEpisode.set(episode.slug, pillar));
+  });
 
   for (let start = 0; start < episodes.length; start += rangeSize) {
     const rangeEpisodes = episodes.slice(start, start + rangeSize);
@@ -89,6 +96,16 @@
     if (path[0] === "resources") {
       if (path.length > 1 && groupById.has(path[1])) return ["resources", path[1]];
       return ["resources"];
+    }
+    if (path[0] === "pillars") {
+      const pillar = pillarById.get(path[1]);
+      if (!pillar) return ["pillars"];
+      if (path.length === 2) return ["pillars", pillar.id];
+      const episode = episodeBySlug.get(path[2]);
+      if (episode && pillarByEpisode.get(episode.slug) === pillar) {
+        return ["pillars", pillar.id, episode.slug];
+      }
+      return ["pillars", pillar.id];
     }
     return [];
   }
@@ -245,13 +262,16 @@
     siteLogo.alt = "";
     site._mapNode.prepend(pulse, pulse2, siteLogo);
     const episodesNode = createCircle("Episodes", episodeCount(episodes.length), "branch-node", "episodes", wrap => forward(["episodes"], wrap));
+    const pillarsNode = createCircle("Pillars", pillars.length + " systems", "branch-node", "pillars", wrap => forward(["pillars"], wrap));
     const resourcesNode = createCircle("Resources", resourceSubtitle(), "branch-node", "resources", wrap => forward(["resources"], wrap));
     const hint = element("div", "root-hint", "Click a circle to open it");
-    canvas.append(site, episodesNode, resourcesNode, hint);
+    canvas.append(site, episodesNode, pillarsNode, resourcesNode, hint);
     level._nodeWraps.set("site", site);
     level._nodeWraps.set("episodes", episodesNode);
+    level._nodeWraps.set("pillars", pillarsNode);
     level._nodeWraps.set("resources", resourcesNode);
     wireConnectorHover(level, episodesNode);
+    wireConnectorHover(level, pillarsNode);
     wireConnectorHover(level, resourcesNode);
 
     level._redraw = () => {
@@ -260,17 +280,20 @@
       canvas.style.height = compact ? `${Math.max(level.clientHeight, 560)}px` : "100%";
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      const sitePosition = compact ? { x: w / 2, y: 133 } : { x: w / 2, y: h * .31 };
-      const episodePosition = compact ? { x: w * .27, y: 390 } : { x: w * .31, y: h * .72 };
-      const resourcePosition = compact ? { x: w * .73, y: 390 } : { x: w * .69, y: h * .72 };
-      for (const [node, position] of [[site, sitePosition], [episodesNode, episodePosition], [resourcesNode, resourcePosition]]) {
+      const sitePosition = compact ? { x: w / 2, y: 118 } : { x: w / 2, y: h * .28 };
+      const episodePosition = compact ? { x: w * .22, y: 340 } : { x: w * .22, y: h * .70 };
+      const pillarPosition = compact ? { x: w * .50, y: 500 } : { x: w * .50, y: h * .74 };
+      const resourcePosition = compact ? { x: w * .78, y: 340 } : { x: w * .78, y: h * .70 };
+      if (compact) canvas.style.height = `${Math.max(level.clientHeight, 680)}px`;
+      for (const [node, position] of [[site, sitePosition], [episodesNode, episodePosition], [pillarsNode, pillarPosition], [resourcesNode, resourcePosition]]) {
         node.style.left = `${position.x}px`;
         node.style.top = `${position.y}px`;
       }
       hint.style.left = "50%";
-      hint.style.top = `${h - 32}px`;
+      hint.style.top = `${(compact ? canvas.clientHeight : h) - 28}px`;
       drawCracks(level, svg, canvas, [
         { from: site._mapNode, to: episodesNode._mapNode, key: "episodes" },
+        { from: site._mapNode, to: pillarsNode._mapNode, key: "pillars" },
         { from: site._mapNode, to: resourcesNode._mapNode, key: "resources" }
       ]);
     };
@@ -683,6 +706,132 @@
     return level;
   }
 
+  function buildPillars() {
+    const level = createLevel("pillars-level radial-level", "Pillars");
+    const canvas = element("div", "radial-canvas");
+    const svg = svgElement("svg", { class: "connections", "aria-hidden": "true" });
+    canvas.append(svg);
+    level.append(canvas);
+    const center = createCircle("Pillars", pillars.length + " systems", "parent-node", "pillars-center");
+    canvas.append(center);
+
+    const nodes = pillars.map((pillar, index) => {
+      const wrap = createCircle(
+        pillar.title,
+        episodeCount(pillar.episodes.length),
+        "pillar-node",
+        pillar.id,
+        node => forward(["pillars", pillar.id], node)
+      );
+      wrap.style.setProperty("--i", index + 1);
+      level._nodeWraps.set(pillar.id, wrap);
+      canvas.append(wrap);
+      wireConnectorHover(level, wrap);
+      return wrap;
+    });
+
+    level._redraw = () => {
+      const width = level.clientWidth;
+      const compact = width < 780;
+      const w = canvas.clientWidth;
+      const cx = w / 2;
+      const contentHeight = 250 + Math.ceil(nodes.length / 2) * 200 + 40;
+      canvas.style.height = compact ? `${Math.max(level.clientHeight, contentHeight)}px` : "100%";
+      const h = canvas.clientHeight;
+      const cy = compact ? 88 : h * .50;
+      center.style.left = `${cx}px`;
+      center.style.top = `${cy}px`;
+      nodes.forEach((node, index) => {
+        let x;
+        let y;
+        if (compact) {
+          x = w * (index % 2 ? .73 : .27);
+          y = 250 + Math.floor(index / 2) * 200;
+        } else {
+          const angle = (-90 + index * 360 / nodes.length) * Math.PI / 180;
+          x = cx + Math.cos(angle) * Math.min(430, w * .36);
+          y = cy + Math.sin(angle) * Math.min(210, h * .34);
+        }
+        node.style.left = `${x}px`;
+        node.style.top = `${y}px`;
+      });
+      drawCracks(level, svg, canvas, nodes.map(node => ({
+        from: center._mapNode,
+        to: node._mapNode,
+        key: node.dataset.nodeKey
+      })));
+    };
+    return level;
+  }
+
+  function buildPillarEpisodes(pillar) {
+    const level = createLevel("episodes-level range-level radial-level", pillar.title);
+    const canvas = element("div", "radial-canvas");
+    const svg = svgElement("svg", { class: "connections", "aria-hidden": "true" });
+    canvas.append(svg);
+    level.append(canvas);
+    const center = createCircle(pillar.title, episodeCount(pillar.episodes.length), "parent-node pillar-center", "pillar-center");
+    canvas.append(center);
+
+    const nodes = pillar.episodes.map((episode, index) => {
+      const wrap = element("div", "node-wrap");
+      wrap.dataset.nodeKey = episode.slug;
+      wrap.style.setProperty("--i", index + 1);
+      const button = element("button", "map-node episode-pill");
+      button.type = "button";
+      button.setAttribute("aria-label", `${epCode(episode.num)} ${decodeEntities(episode.title)}, ${episode.date}`);
+      const title = element("span", "pill-title");
+      title.append(element("span", "ep-num", epCode(episode.num)), document.createTextNode(` ${decodeEntities(episode.title)}`));
+      button.append(title);
+      const meta = element("span", "pill-meta", episode.date);
+      if (episode.duration) meta.append(element("span", "duration", episode.duration));
+      button.append(meta);
+      button.addEventListener("click", () => forward(["pillars", pillar.id, episode.slug], wrap));
+      wrap.append(button);
+      wrap._mapNode = button;
+      level._nodeWraps.set(episode.slug, wrap);
+      canvas.append(wrap);
+      wireConnectorHover(level, wrap);
+      return wrap;
+    });
+
+    level._redraw = () => {
+      const width = level.clientWidth;
+      const compact = width < 780;
+      canvas.style.height = compact ? `${Math.max(level.clientHeight, 190 + nodes.length * 92)}px` : "100%";
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const cx = w / 2;
+      const cy = compact ? 79 : h * .51;
+      center.style.left = `${cx}px`;
+      center.style.top = `${cy}px`;
+      const total = Math.max(nodes.length, 1);
+      const rx = Math.min(455, w * .375);
+      const ry = Math.min(205, h * .335);
+      nodes.forEach((node, index) => {
+        let x;
+        let y;
+        if (compact) {
+          x = cx;
+          y = 190 + index * 92;
+        } else {
+          const angle = (-90 + index * 360 / total) * Math.PI / 180;
+          x = cx + Math.cos(angle) * rx;
+          y = cy + Math.sin(angle) * ry;
+        }
+        node.style.left = `${x}px`;
+        node.style.top = `${y}px`;
+      });
+      if (!compact) separatePills(nodes, center, canvas);
+      drawCracks(level, svg, canvas, nodes.map(node => ({
+        from: center._mapNode,
+        to: node._mapNode,
+        key: node.dataset.nodeKey
+      })));
+    };
+    return level;
+  }
+
   function breadcrumbItems(path) {
     const items = [{ label: "Site", path: [] }];
     if (path[0] === "episodes") {
@@ -696,6 +845,14 @@
     } else if (path[0] === "resources") {
       items.push({ label: "Resources", path: ["resources"] });
       if (path[1]) items.push({ label: groupById.get(path[1]).title, path: ["resources", path[1]] });
+    } else if (path[0] === "pillars") {
+      items.push({ label: "Pillars", path: ["pillars"] });
+      const pillar = pillarById.get(path[1]);
+      if (pillar) {
+        items.push({ label: pillar.title, path: ["pillars", pillar.id] });
+        const episode = episodeBySlug.get(path[2]);
+        if (episode) items.push({ label: `${epCode(episode.num)} ${episode.title}`, path: ["pillars", pillar.id, episode.slug] });
+      }
     }
     return items;
   }
@@ -733,9 +890,11 @@
     currentPath = path;
     clearEpisodeHighlight();
     let level;
-    if (path[0] === "episodes" && path[2]) level = buildEpisode(episodeBySlug.get(path[2]));
+    if ((path[0] === "episodes" || path[0] === "pillars") && path[2]) level = buildEpisode(episodeBySlug.get(path[2]));
     else if (path[0] === "episodes" && path[1]) level = buildRange(rangeById.get(path[1]));
     else if (path[0] === "episodes") level = buildEpisodes();
+    else if (path[0] === "pillars" && path[1]) level = buildPillarEpisodes(pillarById.get(path[1]));
+    else if (path[0] === "pillars") level = buildPillars();
     else if (path[0] === "resources" && path[1]) level = buildGroup(groupById.get(path[1]));
     else if (path[0] === "resources") level = buildResources();
     else level = buildRoot();
@@ -859,6 +1018,17 @@
 
   const searchIndex = new Map(episodes.map(episode => [episode.slug, searchableText(episode)]));
 
+  function matchingPillars(text) {
+    const query = decodeEntities(text).trim().toLowerCase();
+    if (!query) return [];
+    if (query === "pillar" || query === "pillars" || query === "system" || query === "systems") return pillars.slice();
+    const words = query.split(/\s+/);
+    return pillars.filter(pillar => {
+      const hay = `${pillar.title} ${pillar.summary || ""}`.toLowerCase();
+      return words.every(word => hay.includes(word));
+    });
+  }
+
   function matchingEpisodes(text) {
     const query = decodeEntities(text).trim().toLowerCase();
     if (!query) return [];
@@ -868,7 +1038,14 @@
       return newestEpisodes.filter(episode => Number(episode.num) === number);
     }
     const words = query.split(/\s+/);
-    return newestEpisodes.filter(episode => words.every(word => searchIndex.get(episode.slug).includes(word)));
+    const matched = new Set();
+    newestEpisodes.forEach(episode => {
+      if (words.every(word => searchIndex.get(episode.slug).includes(word))) matched.add(episode.slug);
+    });
+    matchingPillars(query).forEach(pillar => {
+      pillar.episodes.forEach(episode => matched.add(episode.slug));
+    });
+    return newestEpisodes.filter(episode => matched.has(episode.slug));
   }
 
   function selectSearchResult(index) {
@@ -904,20 +1081,42 @@
     closeSearchResults();
   }
 
-  function openSearchResult(episode) {
-    const path = episodePath(episode);
+  function openSearchResult(result) {
+    const path = result && result.kind === "pillar"
+      ? ["pillars", result.pillar.id]
+      : episodePath(result && result.episode ? result.episode : result);
     clearSearch();
     jump(path);
   }
 
   function updateSearch() {
     const query = searchInput.value;
-    searchResults = matchingEpisodes(query).slice(0, 8);
+    const pillarHits = matchingPillars(query).map(pillar => ({ kind: "pillar", pillar }));
+    const episodeHits = matchingEpisodes(query).map(episode => ({ kind: "episode", episode }));
+    searchResults = pillarHits.concat(episodeHits).slice(0, 8);
     searchDropdown.replaceChildren();
     selectedSearchIndex = -1;
     searchInput.removeAttribute("aria-activedescendant");
 
-    searchResults.forEach((episode, index) => {
+    searchResults.forEach((entry, index) => {
+      if (entry.kind === "pillar") {
+        const button = element("button", "map-search-result");
+        button.type = "button";
+        button.id = `mapSearchResult-${index}`;
+        button.setAttribute("role", "option");
+        button.setAttribute("aria-selected", "false");
+        button.append(
+          element("span", "ep-num search-result-num", "System"),
+          element("span", "search-result-title", entry.pillar.title),
+          element("span", "search-result-range", episodeCount(entry.pillar.episodes.length))
+        );
+        button.addEventListener("mousedown", event => event.preventDefault());
+        button.addEventListener("mouseenter", () => selectSearchResult(index));
+        button.addEventListener("click", () => openSearchResult(entry));
+        searchDropdown.append(button);
+        return;
+      }
+      const episode = entry.episode;
       const result = element("button", "map-search-result");
       result.type = "button";
       result.id = `mapSearchResult-${index}`;
@@ -934,7 +1133,7 @@
       );
       result.addEventListener("mousedown", event => event.preventDefault());
       result.addEventListener("mouseenter", () => selectSearchResult(index));
-      result.addEventListener("click", () => openSearchResult(episode));
+      result.addEventListener("click", () => openSearchResult(entry));
       searchDropdown.append(result);
     });
 
@@ -955,9 +1154,9 @@
     searchInput = element("input");
     searchInput.type = "search";
     searchInput.id = "mapSearch";
-    searchInput.placeholder = "Search episodes: number, title, place, topic";
+    searchInput.placeholder = "Search episodes or pillars";
     searchInput.autocomplete = "off";
-    searchInput.setAttribute("aria-label", "Search episodes");
+    searchInput.setAttribute("aria-label", "Search episodes or pillars");
     searchInput.setAttribute("aria-autocomplete", "list");
     searchInput.setAttribute("aria-controls", "mapSearchResults");
     searchInput.setAttribute("aria-expanded", "false");
@@ -1006,6 +1205,10 @@
     if (!wrap && currentPath[0] === "episodes" && currentPath.length === 1) {
       const range = rangeByEpisode.get(episode.slug);
       if (range) wrap = currentLevel._nodeWraps.get(range.id);
+    }
+    if (!wrap && currentPath[0] === "pillars" && currentPath.length === 1) {
+      const pillar = pillarByEpisode.get(episode.slug);
+      if (pillar) wrap = currentLevel._nodeWraps.get(pillar.id);
     }
     if (wrap) wrap.classList.add("is-highlight");
   }
