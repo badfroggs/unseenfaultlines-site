@@ -1,0 +1,34 @@
+---
+import { relatedInvestigations } from '../data/archive';
+import { getPublicEpisodes, episodeLabel } from '../lib/episodes';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+const episodes = await getPublicEpisodes();
+const bySlug = new Map(episodes.map((ep) => [ep.data.slug, ep]));
+const items = (relatedInvestigations[slug] ?? [])
+  .map((item) => {
+    const ep = bySlug.get(item.slug);
+    return ep ? { ...item, num: ep.num, title: ep.data.title } : null;
+  })
+  .filter((item): item is NonNullable<typeof item> => item !== null);
+---
+{items.length > 0 && (
+  <section class="content-block related-investigations" aria-labelledby="related-heading">
+    <p class="eyebrow">Continue the archive</p>
+    <h2 id="related-heading">Related Investigations</h2>
+    <ul class="related-list">
+      {items.map((item) => (
+        <li>
+          <p class="related-code ep-num">{episodeLabel(item.num)}</p>
+          <h3 class="related-title"><a href={`/episodes/${item.slug}/`}>{item.anchor}</a></h3>
+          <p class="related-context">{item.context}</p>
+        </li>
+      ))}
+    </ul>
+    <p class="related-hub"><a href="/episodes/">Browse all US infrastructure failure documentaries</a></p>
+  </section>
+)}

@@ -2,6 +2,9 @@
 import { getPublicEpisodes, shortsFor, episodeLabel, shortCode, type Episode } from '../../lib/episodes';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import FaqSection from '../../components/FaqSection.astro';
+import PrimarySourceTimeline from '../../components/PrimarySourceTimeline.astro';
+import RelatedInvestigations from '../../components/RelatedInvestigations.astro';
+import { episodeDossiers } from '../../data/dossiers';
 import { episodeFaqs, faqPageJsonLd } from '../../data/faqs';
 import { formatDate, formatDuration, normalizeSources, parseSource, shortLabel, youtubeEmbedUrl, youtubeWatchUrl } from '../../utils';
 
@@ -121,6 +124,7 @@ const jsonLd = {
   })),
 };
 const faqs = episodeFaqs[ep.slug] ?? [];
+const dossier = episodeDossiers[ep.slug];
 const pageJsonLd = faqs.length > 0 ? [jsonLd, faqPageJsonLd(faqs, pageUrl)] : jsonLd;
 
 ---
@@ -193,6 +197,8 @@ const pageJsonLd = faqs.length > 0 ? [jsonLd, faqPageJsonLd(faqs, pageUrl)] : js
           {ep.summary.map((para) => <p>{para}</p>)}
         </section>
 
+        {dossier && <PrimarySourceTimeline dossier={dossier} />}
+
         {ep.chapters.length > 0 && (
           <section class="content-block" aria-labelledby="chapters-heading">
             <p class="eyebrow">In this episode</p>
@@ -261,6 +267,8 @@ const pageJsonLd = faqs.length > 0 ? [jsonLd, faqPageJsonLd(faqs, pageUrl)] : js
             </details>
           </section>
         )}
+
+        <RelatedInvestigations slug={ep.slug} />
 
         {(prev || next) && (
           <nav class="episode-nav" aria-label="Previous and next episode">

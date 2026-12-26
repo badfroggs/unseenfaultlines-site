@@ -2,10 +2,25 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import EpisodeCard from '../../components/EpisodeCard.astro';
 import { getPublicEpisodes } from '../../lib/episodes';
+import { archiveSystems } from '../../data/archive';
 import FaqSection from '../../components/FaqSection.astro';
 import { siteFaqs, faqPageJsonLd } from '../../data/faqs';
 
 const episodes = await getPublicEpisodes();
+const bySlug = new Map(episodes.map((ep) => [ep.data.slug, ep]));
+const grouped = archiveSystems.map((system) => {
+  const items = system.slugs.map((slug) => {
+    const ep = bySlug.get(slug);
+    if (!ep) throw new Error('Archive system ' + system.id + ' references missing episode ' + slug);
+    return ep;
+  });
+  return { ...system, items };
+});
+const groupedSlugs = new Set(archiveSystems.flatMap((system) => system.slugs));
+const orphans = episodes.filter((ep) => !groupedSlugs.has(ep.data.slug));
+if (orphans.length > 0) {
+  throw new Error('Public episodes missing from archive systems: ' + orphans.map((ep) => ep.data.slug).join(', '));
+}
 const faqJsonLd = faqPageJsonLd(siteFaqs, 'https://unseenfaultlines.com/episodes/');
 ---
 <BaseLayout
@@ -24,24 +39,42 @@ const faqJsonLd = faqPageJsonLd(siteFaqs, 'https://unseenfaultlines.com/episodes
     </div>
   </section>
 
-  <section class="section" aria-label="Episode list">
+  <nav class="archive-jump" aria-label="Jump to a system">
     <div class="container">
-      <div class="card-grid">
-        {episodes.map((ep) => (
-          <EpisodeCard
-            title={ep.data.title}
-            slug={ep.data.slug}
-            videoId={ep.data.video_id}
-            publishedAt={ep.data.published_at}
-            durationSec={ep.data.duration_sec}
-            summary={ep.data.summary}
-            num={ep.num}
-            headingLevel="h2"
-          />
+      <p class="archive-jump-label" id="archive-jump-label">Systems</p>
+      <ul aria-labelledby="archive-jump-label">
+        {grouped.map((system) => (
+          <li><a href={'#' + system.id}>{system.title}</a></li>
         ))}
-      </div>
+      </ul>
     </div>
-  </section>
+  </nav>
+
+  {grouped.map((system) => (
+    <section class="section archive-system" id={system.id} aria-labelledby={system.id + '-heading'}>
+      <div class="container">
+        <div class="archive-system-head">
+          <p class="eyebrow">System</p>
+          <h2 id={system.id + '-heading'}>{system.title}</h2>
+          <p class="archive-system-summary">{system.summary}</p>
+        </div>
+        <div class="card-grid">
+          {system.items.map((ep) => (
+            <EpisodeCard
+              title={ep.data.title}
+              slug={ep.data.slug}
+              videoId={ep.data.video_id}
+              publishedAt={ep.data.published_at}
+              durationSec={ep.data.duration_sec}
+              summary={ep.data.summary}
+              num={ep.num}
+              headingLevel="h3"
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  ))}
   <FaqSection
     items={siteFaqs}
     heading="Frequently asked questions"

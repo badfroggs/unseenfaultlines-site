@@ -1,0 +1,32 @@
+---
+import type { EpisodeDossier } from '../data/dossiers';
+
+interface Props {
+  dossier: EpisodeDossier;
+}
+
+const { dossier } = Astro.props;
+---
+<section class="content-block dossier" aria-labelledby="record-heading">
+  <p class="eyebrow">Case dossier</p>
+  <h2 id="record-heading">Primary-Source Timeline &amp; Official Record</h2>
+  <p class="dossier-intro">{dossier.intro}</p>
+  <ol class="record-timeline">
+    {dossier.timeline.map((item) => (
+      <li>
+        <p class="record-when">{item.when}</p>
+        <p class="record-note">{item.note}</p>
+      </li>
+    ))}
+  </ol>
+  <div class="official-reports">
+    <h3>Key Official Reports</h3>
+    <ul>
+      {dossier.reports.map((report) => (
+        <li>
+          <a href={report.url} target="_blank" rel="noopener noreferrer">{report.label}</a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

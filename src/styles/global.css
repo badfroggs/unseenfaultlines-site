@@ -1008,3 +1008,197 @@ details.transcript summary:hover { color: var(--amber); }
   outline: 2px solid var(--amber);
   outline-offset: 3px;
 }
+
+/* Archive hub: system jump bar and grouped sections */
+.archive-jump {
+  border-bottom: 1px solid var(--rule-subtle);
+  padding: 1.15rem 0;
+}
+.archive-jump .container {
+  display: flex;
+  align-items: baseline;
+  gap: 0.85rem 1.5rem;
+  flex-wrap: wrap;
+}
+.archive-jump-label {
+  margin: 0;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.archive-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.archive-jump a {
+  display: inline-block;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 1.02rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  padding: 0.15rem 0;
+}
+.archive-jump a:hover {
+  color: var(--amber);
+  border-bottom-color: var(--amber);
+}
+.archive-jump a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 4px;
+}
+.archive-system {
+  padding-top: 3.25rem;
+  padding-bottom: 1.25rem;
+  scroll-margin-top: 1.25rem;
+}
+.archive-system + .archive-system {
+  border-top: 1px solid var(--rule-subtle);
+}
+.archive-system-head {
+  max-width: 46rem;
+  margin-bottom: 1.75rem;
+}
+.archive-system-head h2 {
+  margin-bottom: 0.45rem;
+}
+.archive-system-summary {
+  margin: 0;
+  color: #C9D5E3;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+/* Primary-source timeline and official reports */
+.dossier-intro {
+  margin: -0.35rem 0 1.5rem;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.65;
+  max-width: 40rem;
+}
+.record-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.15rem;
+  border-left: 1px solid var(--rule);
+}
+.record-timeline li {
+  position: relative;
+  padding: 0 0 1.35rem 1.15rem;
+}
+.record-timeline li:last-child { padding-bottom: 0.2rem; }
+.record-timeline li::before {
+  content: "";
+  position: absolute;
+  left: -1.15rem;
+  top: 0.45rem;
+  width: 7px;
+  height: 7px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.record-when {
+  margin: 0 0 0.2rem;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.record-note {
+  margin: 0;
+  color: #D7E0EA;
+  font-size: 1.02rem;
+  line-height: 1.65;
+}
+.official-reports {
+  margin-top: 1.75rem;
+  padding: 1.15rem 1.25rem 1.2rem;
+  background: var(--panel);
+  border: 1px solid var(--rule-subtle);
+  border-top: 2px solid var(--amber);
+}
+.official-reports h3 {
+  margin: 0 0 0.7rem;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.official-reports ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.official-reports li + li {
+  margin-top: 0.45rem;
+}
+.official-reports a {
+  color: var(--text);
+  text-decoration-color: rgba(232, 155, 45, 0.55);
+}
+.official-reports a:hover { color: var(--amber); }
+
+/* Related investigations */
+.related-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.related-list li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--rule-subtle);
+}
+.related-list li:last-child {
+  border-bottom: 1px solid var(--rule-subtle);
+}
+.related-code {
+  margin: 0 0 0.2rem;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.related-title {
+  margin: 0 0 0.25rem;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  font-weight: 700;
+}
+.related-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+.related-title a:hover { color: var(--amber); }
+.related-context {
+  margin: 0;
+  color: #C9D5E3;
+  line-height: 1.6;
+}
+.related-hub {
+  margin: 1.15rem 0 0;
+}
+.related-hub a {
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
