@@ -106,6 +106,11 @@ export const episodeFaqs: Record<string, FaqItem[]> = {
         { href: EPISODE_PATHS.blackout, label: '2003 Northeast Blackout documentary' },
       ],
     },
+    {
+      question: 'What caused the Oroville Dam spillway to fail?',
+      answer:
+        'On the morning of February 7, 2017, staff saw what the forensic team called a "substantial disturbance" in the main spillway\'s flow. They closed the gates, and found a section of the chute slab missing, and an erosion hole. The Oroville Dam spillway independent forensic team report, released in January 2018, said the main chute\'s slab had cracked almost immediately after construction, and that "repeated repairs were ineffective and possibly detrimental." It described a "long-term systemic failure" of Department of Water Resources, regulatory, and general industry practices, and said the incident "cannot reasonably be \'blamed\' mainly on any one individual, group, or organization."',
+    },
   ],
   'the-1921-hook-above-paradise': [
     {
@@ -127,6 +132,34 @@ export const episodeFaqs: Record<string, FaqItem[]> = {
         { href: EPISODE_PATHS.oroville, label: 'Oroville Dam spillway failure documentary' },
         { href: EPISODE_PATHS.powerGrid, label: 'The federal study on 9 substations' },
       ],
+    },
+  ],
+  'denied-until-declassified': [
+    {
+      question: 'What was COINTELPRO, and how many actions did the FBI approve?',
+      answer:
+        'COINTELPRO, short for counterintelligence program, was the name of covert FBI programs run for fifteen years against groups inside the United States. The Church Committee\'s staff report says the Bureau went beyond the collection of intelligence to secret action designed to "disrupt" and "neutralize" target groups and individuals. For the five programs directed at domestic organizations and individuals, the Justice Department committee report released in November 1974 said some two thousand three hundred forty proposals, or about seventy-three percent, were approved and implemented. The COINTELPRO Church Committee report, the committee\'s 1976 final report, Book III, says the examples it gives are a small percentage of more than two thousand approved COINTELPRO actions.',
+    },
+  ],
+  'who-s-auditing-your-social-security': [
+    {
+      question: 'Who audits Social Security\'s financial statements?',
+      answer:
+        'An independent auditor, hired by the Inspector General, examines the books. On November 13, 2026, that auditor gave the Social Security Administration\'s fiscal year 2026 financial statements an unmodified opinion, the thirty-third consecutive year with that result. The auditors wrote that the statements "present fairly, in all material respects," the agency\'s financial position.',
+    },
+  ],
+  'the-federal-study-on-9-substations-that-could-darken-america': [
+    {
+      question: 'Could an attack on nine substations cause a national blackout?',
+      answer:
+        'In 2013, engineers at the Federal Energy Regulatory Commission ran a sensitivity simulation. FERC\'s model identified thirty critical high-voltage transformer substations across the continental United States. In that simulation, disabling certain combinations involving as few as nine of those thirty stations could trigger an extended coast-to-coast blackout. That was modeled during peak electricity demand. Outside experts still debate how wide or how long such an outage would run. The exact scale of a resulting blackout remains disputed. The concentration of critical equipment does not.',
+    },
+  ],
+  'the-levee-that-failed-on-a-sunny-day': [
+    {
+      question: 'Why did the Upper Jones Tract levee fail on a sunny day?',
+      answer:
+        'The cause was never established for certain, because the flood washed away the evidence. On Thursday, June 3, 2004, just before 8 in the morning, a levee on Upper Jones Tract failed in clear, dry weather. There was no storm. In 2009, the state\'s Delta Risk Management Strategy called this a dry-weather failure, a sunny-day event. It named burrowing animals, weak spots in the levee or the ground under it, slow decay, and unusually high tides as possible reasons. In a later court case, experts pointed to burrowing animals, or to a leak through the levee from rodents, an old tree root, or an old culvert. A Contra Costa County grand jury said most sources consider burrowing rodents the most probable cause.',
     },
   ],
 };
