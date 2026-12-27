@@ -119,6 +119,40 @@
     return level;
   }
 
+  // Pillar names are long ("Dams, Levees & Water Systems"). Split them into
+  // balanced line spans so the label stays inside the circle instead of
+  // running past the amber border on one nowrap line.
+  const PILLAR_TITLE_LINES = {
+    "power grid": ["Power Grid"],
+    "dams, levees & water systems": ["Dams, Levees", "& Water Systems"],
+    "wildfires & utility risk": ["Wildfires &", "Utility Risk"],
+    "public oversight & institutions": ["Public Oversight", "& Institutions"],
+  };
+
+  function balancedTitleLines(text, maxChars) {
+    const words = text.split(/\s+/).filter(Boolean);
+    if (words.join(" ").length <= maxChars || words.length < 2) return [words.join(" ")];
+    let best = null;
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(" ");
+      const b = words.slice(i).join(" ");
+      const overflow = Math.max(0, a.length - maxChars) + Math.max(0, b.length - maxChars);
+      const score = overflow * 100 + Math.abs(a.length - b.length);
+      if (!best || score < best.score) best = { score, lines: [a, b] };
+    }
+    return best.lines;
+  }
+
+  function setPillarTitleLines(titleEl, title) {
+    const text = decodeEntities(title).replace(/\s+/g, " ").trim();
+    const lines = PILLAR_TITLE_LINES[text.toLowerCase()] || balancedTitleLines(text, 16);
+    titleEl.textContent = "";
+    lines.forEach((line, index) => {
+      if (index) titleEl.append(document.createTextNode(" "));
+      titleEl.append(element("span", "node-title-line", line));
+    });
+  }
+
   function createCircle(title, subtitle, className, key, onOpen) {
     const wrap = element("div", "node-wrap");
     wrap.dataset.nodeKey = key;
@@ -128,7 +162,9 @@
       node.setAttribute("aria-label", `${decodeEntities(title)}${subtitle ? `, ${decodeEntities(subtitle)}` : ""}`);
       node.addEventListener("click", () => onOpen(wrap));
     }
-    node.append(element("span", "node-title", title));
+    const titleEl = element("span", "node-title", title);
+    if (/\bpillar-(node|center)\b/.test(className)) setPillarTitleLines(titleEl, title);
+    node.append(titleEl);
     if (subtitle) node.append(element("span", "node-subtitle", subtitle));
     wrap.append(node);
     wrap._mapNode = node;

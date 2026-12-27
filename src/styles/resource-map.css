@@ -708,23 +708,33 @@ a.nav-item:hover { color: var(--text); }
 
 .map-search-empty { margin: 0; padding: 12px 10px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 
-/* Pillar circles: long system names stay inside the circle. */
+/* Pillar circles: long system names wrap onto balanced lines inside the circle. */
 .pillar-node {
   width: 176px;
   height: 176px;
   padding: 22px 18px;
 }
+.pillar-node .node-title,
+.pillar-center .node-title,
+.range-level .parent-node.pillar-center .node-title {
+  white-space: normal;
+  line-height: 1.08;
+  letter-spacing: .03em;
+  text-wrap: balance;
+}
 .pillar-node .node-title {
-  font-size: 17px;
-  line-height: 1.05;
-  max-width: 138px;
-}
-.pillar-node .node-subtitle { color: var(--amber); }
-.pillar-center .node-title {
   font-size: 18px;
-  line-height: 1.05;
-  max-width: 132px;
+  max-width: 136px; /* ~77% of the 176px circle */
 }
+.pillar-node .node-subtitle { color: var(--amber); margin-top: 8px; }
+.pillar-center .node-title,
+.range-level .parent-node.pillar-center .node-title {
+  color: var(--amber-hover);
+  font-size: 18px;
+  max-width: 136px; /* ~83% of the 164px circle; keeps "& WATER SYSTEMS" on one line */
+}
+.pillar-center .node-subtitle { margin-top: 8px; }
+.node-title-line { display: block; white-space: nowrap; }
 .map-intro h3 {
   margin: 16px 0 4px;
   font-family: var(--condensed);
@@ -735,5 +745,7 @@ a.nav-item:hover { color: var(--text); }
 }
 @media (max-width: 640px) {
   .pillar-node { width: 148px; height: 148px; padding: 16px; }
-  .pillar-node .node-title { font-size: 15px; max-width: 116px; }
+  .pillar-node .node-title { font-size: 16px; max-width: 124px; }
+  .pillar-center .node-title,
+  .range-level .parent-node.pillar-center .node-title { font-size: 15px; max-width: 112px; }
 }
