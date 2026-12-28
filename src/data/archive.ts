@@ -50,6 +50,7 @@ export const archiveSystems: ArchiveSystem[] = [
       'denied-until-declassified',
       'who-s-auditing-your-social-security',
       'who-decided-what-you-were-allowed-to-see',
+      'project-azorian-howard-hughes-and-the-cia-s-secret-submarine-lift',
     ],
   },
 ];
