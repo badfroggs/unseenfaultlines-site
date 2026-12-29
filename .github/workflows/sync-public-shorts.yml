@@ -1,0 +1,60 @@
+name: Nightly sync of public YouTube Shorts
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # 10:17 PM Arizona time, nightly
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-public-shorts
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sync, commit, and deploy public Shorts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=false
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            python3 scripts/sync-public-shorts.py
+            git add -A -- src/data/shorts.json
+            if [ -f src/data/shorts-pending.json ]; then
+              git add -- src/data/shorts-pending.json
+            fi
+            if git diff --cached --quiet; then
+              echo "No changes."
+              break
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Sync public YouTube Shorts to episode pages"
+            if git push origin HEAD:main; then
+              changed=true
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Could not push Shorts update." >&2
+              exit 1
+            fi
+          done
+          # GITHUB_TOKEN pushes do not trigger other push workflows.
+          if [ "$changed" = true ]; then
+            gh workflow run deploy.yml --ref main
+          fi
