@@ -25,7 +25,11 @@ export function shortCode(epNum: number, index: number): string {
 
 /** This episode's public YouTube Shorts (from src/data/shorts.json, written by scripts/sync-shorts.py). */
 export function shortsFor(key: string): Short[] {
-  return ((shortsData as Record<string, Short[]>)[key] ?? []).slice();
+  // Show only the Short's own title, never the "E17 Project Azorian - Short 1 - " file-style prefix (Butch, Jan 1 2027).
+  return ((shortsData as Record<string, Short[]>)[key] ?? []).map((s) => ({
+    ...s,
+    title: s.title.replace(/^E\d+\s.*?\s-\sShort\s\d+\s-\s/, ''),
+  }));
 }
 
 export const isDevSite = import.meta.env.PUBLIC_DEV_SITE === '1';
