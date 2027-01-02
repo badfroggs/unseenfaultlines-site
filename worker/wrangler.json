@@ -1,0 +1,14 @@
+{
+  "name": "unseenfaultlines-agents",
+  "main": "index.js",
+  "account_id": "052db0b1c0a91a1b4ae8542a5a45083c",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "unseenfaultlines.com/*",
+      "zone_id": "d8c55528ad8e9c0a2eef2a50994c3810"
+    }
+  ]
+}
