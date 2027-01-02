@@ -1,0 +1,70 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Unseen Faultlines site search",
+    "version": "1.0.0",
+    "description": "Free, read-only search of the public Unseen Faultlines documentary site. No authentication. Documentation: https://unseenfaultlines.com/agents/"
+  },
+  "servers": [
+    {
+      "url": "https://unseenfaultlines.com"
+    }
+  ],
+  "paths": {
+    "/.well-known/search": {
+      "get": {
+        "operationId": "searchSite",
+        "summary": "Search public Unseen Faultlines pages",
+        "description": "Returns matching pages as Markdown starting with '# Search results'. An empty query returns usage instructions.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Search words, up to 200 characters.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search results in Markdown.",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Only GET and HEAD are supported."
+          },
+          "503": {
+            "description": "The search index is temporarily unavailable."
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Service status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

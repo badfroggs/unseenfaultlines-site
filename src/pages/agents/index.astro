@@ -1,0 +1,52 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout
+  title="For AI agents"
+  description="How AI agents can read, search and cite Unseen Faultlines episodes through Markdown pages, site search and a read-only MCP server."
+  canonicalPath="/agents/"
+>
+  <section class="page-hero">
+    <div class="container">
+      <p class="eyebrow">Machine-readable access</p>
+      <h1>Unseen Faultlines for AI agents</h1>
+      <p class="lead">Everything here is free, public and read-only. There are no accounts, no sign-in and no payments. These are the same episodes, summaries, chapters and sources published on this site.</p>
+    </div>
+  </section>
+  <div class="container">
+    <section class="content-block prose">
+      <h2>Read pages as Markdown</h2>
+      <p>Send <code>Accept: text/markdown</code> with a request for any page, for example the <a href="/">home page</a> or an <a href="/episodes/">episode page</a>, and the response is a Markdown version of that page. Each page also has a Markdown copy at a predictable address: <code>/index.md</code> for the home page and <code>/episodes/&lt;slug&gt;/index.md</code> for an episode.</p>
+      <pre><code>curl -H "Accept: text/markdown" https://unseenfaultlines.com/episodes/oroville-3-44-p-m-188-000-told-to-leave/</code></pre>
+
+      <h2>Search the site</h2>
+      <p><code>GET /.well-known/search?q=&#123;query&#125;</code> searches every public page and returns Markdown that starts with <code># Search results</code>. Replace <code>&#123;query&#125;</code> with a URL-encoded query. An empty query returns usage instructions.</p>
+      <pre><code>curl "https://unseenfaultlines.com/.well-known/search?q=Oroville%20Dam"</code></pre>
+
+      <h2>MCP server</h2>
+      <p>A read-only Model Context Protocol server is available over Streamable HTTP at <a href="/mcp">https://unseenfaultlines.com/mcp</a>. It needs no authentication. Its description is published as an <a href="/mcp/server-card">MCP Server Card</a>.</p>
+      <ul>
+        <li><code>search_episodes</code>: takes <code>query</code> (up to 200 characters) and an optional <code>limit</code> (1 to 8, default 5). It returns matching public pages with their title, URL, slug and a short snippet.</li>
+        <li><code>get_episode</code>: takes <code>slug</code>, the last part of an episode page address, for example <code>oroville-3-44-p-m-188-000-told-to-leave</code>. It returns the episode as Markdown, including its summary, chapters, cited sources and YouTube link. Without a slug it lists every public episode with its slug.</li>
+      </ul>
+      <pre><code>curl -X POST https://unseenfaultlines.com/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '&#123;"jsonrpc":"2.0","id":1,"method":"tools/call","params":&#123;"name":"search_episodes","arguments":&#123;"query":"Oroville"&#125;&#125;&#125;'</code></pre>
+
+      <h2>Discovery files</h2>
+      <ul>
+        <li><a href="/.well-known/ai-catalog.json">/.well-known/ai-catalog.json</a>: AI catalog of the site's machine-readable resources</li>
+        <li><a href="/.well-known/api-catalog">/.well-known/api-catalog</a>: API catalog (RFC 9727) for the search endpoint and the MCP server</li>
+        <li><a href="/openapi.json">/openapi.json</a>: OpenAPI description of the search endpoint and health check</li>
+        <li><a href="/.well-known/poppy.json">/.well-known/poppy.json</a>: Personal Agent Protocol discovery</li>
+        <li><a href="/llms.txt">/llms.txt</a> and <a href="/llms-full.txt">/llms-full.txt</a>: episode overviews for language models</li>
+        <li><a href="/sitemap.xml">/sitemap.xml</a>: every public page</li>
+        <li><a href="/health">/health</a>: health check</li>
+      </ul>
+
+      <h2>Citing</h2>
+      <p>Cite an episode by its title and link to its page on unseenfaultlines.com. When citing a specific fact, also link the primary source listed under that episode's sources. See <a href="/.well-known/agent-skills/research-unseen-faultlines/SKILL.md">the research and citation skill</a>.</p>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,57 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://unseenfaultlines.com/.well-known/api-catalog",
+      "item": [
+        {
+          "href": "https://unseenfaultlines.com/.well-known/search"
+        },
+        {
+          "href": "https://unseenfaultlines.com/mcp"
+        }
+      ]
+    },
+    {
+      "anchor": "https://unseenfaultlines.com/.well-known/search",
+      "service-desc": [
+        {
+          "href": "https://unseenfaultlines.com/openapi.json",
+          "type": "application/json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://unseenfaultlines.com/agents/",
+          "type": "text/html"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://unseenfaultlines.com/health",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "anchor": "https://unseenfaultlines.com/mcp",
+      "service-desc": [
+        {
+          "href": "https://unseenfaultlines.com/mcp/server-card",
+          "type": "application/mcp-server-card+json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://unseenfaultlines.com/agents/",
+          "type": "text/html"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://unseenfaultlines.com/health",
+          "type": "application/json"
+        }
+      ]
+    }
+  ]
+}

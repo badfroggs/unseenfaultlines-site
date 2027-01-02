@@ -148,6 +148,50 @@ const headTitle = documentTitle ?? fullTitle;
         } catch (e) {}
       })();
     </script>
+    <script is:inline>
+      (() => {
+        try {
+          const description = 'Search public Unseen Faultlines documentary episodes and pages by keyword and return matching titles, links and snippets.';
+          const inputSchema = {
+            type: 'object',
+            properties: { query: { type: 'string', description: 'Words to search for, for example Oroville Dam', maxLength: 200 } },
+            required: ['query'],
+          };
+          const outputSchema = {
+            type: 'object',
+            properties: {
+              query: { type: 'string' },
+              markdown: { type: 'string', description: 'Search results in Markdown, starting with "# Search results".' },
+            },
+          };
+          const execute = async (input) => {
+            const raw = input && (input.query ?? (input.arguments && input.arguments.query));
+            const query = String(raw ?? '').trim().slice(0, 200);
+            if (!query) return { error: 'query is required' };
+            const r = await fetch('/.well-known/search?q=' + encodeURIComponent(query), { headers: { accept: 'text/markdown' } });
+            return { query, markdown: await r.text() };
+          };
+          const opts = {};
+          try { opts.signal = new AbortController().signal; } catch (e) {}
+          if (window.toolManager && typeof window.toolManager.registerTool === 'function') {
+            Promise.resolve(window.toolManager.registerTool({
+              name: 'search_episodes',
+              naturalLanguageProperties: { title: 'Search Unseen Faultlines episodes', description, inputSchema, outputSchema, annotations: { readOnlyHint: true } },
+              execute,
+            }, opts)).catch(() => {});
+          } else if (document.modelContext && typeof document.modelContext.registerTool === 'function') {
+            Promise.resolve(document.modelContext.registerTool({
+              name: 'search_episodes',
+              title: 'Search Unseen Faultlines episodes',
+              description,
+              inputSchema,
+              annotations: { readOnlyHint: true },
+              execute,
+            }, opts)).catch(() => {});
+          }
+        } catch (e) {}
+      })();
+    </script>
     <!-- Cloudflare Web Analytics (free, cookie-free; added Dec 15, 2026) -->
     {!isDev && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "c0368e7235fd428d80fc32b2d00c2c28"}'></script>}
     <!-- End Cloudflare Web Analytics -->

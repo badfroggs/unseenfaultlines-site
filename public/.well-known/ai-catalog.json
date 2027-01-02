@@ -64,6 +64,50 @@
         "How should I cite an Unseen Faultlines episode?",
         "Find the primary sources used by an Unseen Faultlines documentary"
       ]
+    },
+    {
+      "identifier": "urn:air:unseenfaultlines.com:episodes:mcp",
+      "displayName": "Unseen Faultlines MCP server",
+      "type": "application/mcp-server-card+json",
+      "url": "https://unseenfaultlines.com/mcp/server-card",
+      "description": "Free, read-only MCP server with search_episodes and get_episode for public Unseen Faultlines documentary episodes.",
+      "representativeQueries": [
+        "search Unseen Faultlines episodes over MCP",
+        "get the sources cited in an Unseen Faultlines episode",
+        "Unseen Faultlines MCP server"
+      ]
+    },
+    {
+      "identifier": "urn:air:unseenfaultlines.com:search",
+      "displayName": "Unseen Faultlines site search (OpenAPI)",
+      "type": "application/vnd.oai.openapi+json",
+      "url": "https://unseenfaultlines.com/openapi.json",
+      "description": "OpenAPI description of the free, read-only site search at /.well-known/search, which returns Markdown results.",
+      "representativeQueries": [
+        "search Unseen Faultlines for an episode about dams",
+        "Unseen Faultlines search API"
+      ]
+    },
+    {
+      "identifier": "urn:air:unseenfaultlines.com:api-catalog",
+      "displayName": "Unseen Faultlines API catalog",
+      "type": "application/linkset+json",
+      "url": "https://unseenfaultlines.com/.well-known/api-catalog",
+      "representativeQueries": [
+        "what APIs does Unseen Faultlines offer",
+        "Unseen Faultlines API catalog"
+      ]
+    },
+    {
+      "identifier": "urn:air:unseenfaultlines.com:agents-doc",
+      "displayName": "Unseen Faultlines documentation for AI agents",
+      "type": "text/html",
+      "url": "https://unseenfaultlines.com/agents/",
+      "description": "How agents can read pages as Markdown, search the site, and use the read-only MCP server.",
+      "representativeQueries": [
+        "how can an AI agent read Unseen Faultlines pages as Markdown",
+        "how to use the Unseen Faultlines MCP server"
+      ]
     }
   ]
 }

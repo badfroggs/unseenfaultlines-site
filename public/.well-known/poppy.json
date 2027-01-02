@@ -1,0 +1,28 @@
+{
+  "protocol_version": "1.0",
+  "organization": {
+    "name": "Unseen Faultlines",
+    "domain": "unseenfaultlines.com",
+    "logo_uri": "https://unseenfaultlines.com/apple-touch-icon.png"
+  },
+  "auth": {
+    "disabled": true
+  },
+  "agent": {
+    "protocols": [
+      {
+        "type": "mcp",
+        "endpoint": "https://unseenfaultlines.com/mcp",
+        "description": "Search public Unseen Faultlines documentary episodes and read an episode's summary, chapters, cited sources and YouTube link."
+      }
+    ]
+  },
+  "apis": [
+    {
+      "type": "mcp",
+      "url": "https://unseenfaultlines.com/mcp",
+      "description": "Read-only MCP server with the search_episodes and get_episode tools."
+    }
+  ],
+  "web": {}
+}
