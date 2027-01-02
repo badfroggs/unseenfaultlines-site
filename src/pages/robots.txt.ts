@@ -26,7 +26,7 @@ export async function GET() {
   ];
   const body = dev
     ? `User-agent: *\nDisallow: /\n`
-    : `User-agent: *\nAllow: /\n\n` +
+    : `User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\n` +
       `# AI crawlers and answer engines are welcome\n` +
       aiCrawlers.map((b) => `User-agent: ${b}\nAllow: /\n`).join('\n') +
       `\nSitemap: https://unseenfaultlines.com/sitemap.xml\n`;
